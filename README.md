@@ -44,6 +44,7 @@ The demo build adds the `tabs` permission and grants `northwind.example` up fron
 | `src/panel/` | The side panel |
 | `public/` | Manifest, panel HTML/CSS, icons, `_locales` |
 | `store/` | Chrome Web Store listing copy and privacy answers |
+| `PRIVACY.md` | Permissions, what leaves the browser, and the threat model |
 
 ## Sign-in
 
