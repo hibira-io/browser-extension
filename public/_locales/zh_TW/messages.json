@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "不再使用這個資料夾"
+  },
+  "modelMode": {
+    "message": "模型"
+  },
+  "modeAuto": {
+    "message": "自動"
+  },
+  "modeEconomy": {
+    "message": "省錢"
+  },
+  "modeBalanced": {
+    "message": "平衡"
+  },
+  "modePerformance": {
+    "message": "效能"
+  },
+  "modeAutoTip": {
+    "message": "Hibi 會依每個步驟挑選模型"
+  },
+  "modeEconomyTip": {
+    "message": "最省錢，適合簡單的頁面"
+  },
+  "modeBalancedTip": {
+    "message": "每個步驟都用比較強的模型"
+  },
+  "modePerformanceTip": {
+    "message": "優先用最強的模型"
+  },
+  "waitingApproval": {
+    "message": "等你同意…"
+  },
+  "actHover": {
+    "message": "把滑鼠移到 $1"
+  },
+  "actKey": {
+    "message": "按下 $1"
+  },
+  "actWait": {
+    "message": "等頁面載入"
+  },
+  "actVerify": {
+    "message": "確認結果"
+  },
+  "actTabs": {
+    "message": "切換分頁"
+  },
+  "sumCloseTab": {
+    "message": "關閉分頁「$1」"
   }
 }

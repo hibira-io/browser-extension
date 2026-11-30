@@ -45,3 +45,7 @@ main { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: 
 .folder { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted, #667); }
 .folder span::before { content: '📁 '; }
 .folder .chipx { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 4px; font-size: 12px; }
+.modes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.modes .label { color: var(--no); margin-right: 2px; }
+.modes .mode { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+.modes .mode[aria-checked="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-fg); }

@@ -3,7 +3,7 @@
 // content script, so the agent loop and the panel stay the same.
 
 import { makeMarks, type Marks } from '../../shared/marks';
-import { captureImage, choose, click, describe, find, formSummary, Refs, scrollTo, settle, snapshot, type, pageSignals } from './dom';
+import { captureImage, choose, click, describe, doubleClick, extract, find, formSummary, hover, pressKey, Refs, scrollTo, settle, snapshot, type, pageSignals, verifyPage, waitForText, type Expectation } from './dom';
 import type { Target } from './policy';
 
 export interface PageSignals {
@@ -29,6 +29,19 @@ export interface PageAdapter {
   /** Opens a URL on the same site (a full page load). */
   navigate(url: string): Promise<void>;
   back(): Promise<void>;
+  /** The newer tools (optional: an adapter without one has no such tool). */
+  forward?(): Promise<void>;
+  reload?(): Promise<void>;
+  hover?(ref: string): Promise<void>;
+  doubleClick?(ref: string): Promise<void>;
+  /** Presses one key on ref, or on what has focus when ref is "". */
+  pressKey?(ref: string, key: string): Promise<void>;
+  /** Waits until text is on the page, up to ms; false when it never came. */
+  waitFor?(text: string, ms: number): Promise<boolean>;
+  /** Tables and lists under ref (the whole page when ""), as data. */
+  extract?(ref: string): Promise<unknown>;
+  /** Checks the page and says what it saw. */
+  verify?(e: Expectation & { ref?: string }): Promise<{ ok: boolean; evidence: string[] }>;
   /** Frames ref on the page for ms, with a label. */
   point(ref: string, ms?: number): Promise<boolean>;
   /** Takes away the frames point drew. */
@@ -111,6 +124,35 @@ export class LocalPage implements PageAdapter {
   async back() {
     history.back();
     await settle();
+  }
+  async forward() {
+    history.forward();
+    await settle();
+  }
+  async reload() {
+    location.reload();
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  async hover(ref: string) {
+    await hover(this.el(ref));
+    await settle(800);
+  }
+  async doubleClick(ref: string) {
+    const el = this.el(ref);
+    await this.point(ref, 900);
+    await doubleClick(el);
+  }
+  async pressKey(ref: string, key: string) {
+    await pressKey(ref ? this.el(ref) : null, key);
+  }
+  async waitFor(text: string, ms: number) {
+    return waitForText(text, ms);
+  }
+  async extract(ref: string) {
+    return extract(ref ? this.el(ref) : document.body);
+  }
+  async verify(e: Expectation & { ref?: string }) {
+    return verifyPage(e, e.ref ? (this.refs.get(e.ref) ?? null) : null);
   }
   async point(ref: string, ms = 2600) {
     const el = this.refs.get(ref);

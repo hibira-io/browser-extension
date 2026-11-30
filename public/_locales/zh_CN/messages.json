@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "不再使用这个文件夹"
+  },
+  "modelMode": {
+    "message": "模型"
+  },
+  "modeAuto": {
+    "message": "自动"
+  },
+  "modeEconomy": {
+    "message": "经济"
+  },
+  "modeBalanced": {
+    "message": "均衡"
+  },
+  "modePerformance": {
+    "message": "性能"
+  },
+  "modeAutoTip": {
+    "message": "Hibi 会为每一步选择模型"
+  },
+  "modeEconomyTip": {
+    "message": "成本最低，适合简单页面"
+  },
+  "modeBalancedTip": {
+    "message": "每一步都用更强的模型"
+  },
+  "modePerformanceTip": {
+    "message": "优先使用最强的模型"
+  },
+  "waitingApproval": {
+    "message": "等待你的同意…"
+  },
+  "actHover": {
+    "message": "把鼠标移到 $1"
+  },
+  "actKey": {
+    "message": "按下 $1"
+  },
+  "actWait": {
+    "message": "等待页面加载"
+  },
+  "actVerify": {
+    "message": "确认结果"
+  },
+  "actTabs": {
+    "message": "切换标签页"
+  },
+  "sumCloseTab": {
+    "message": "关闭标签页“$1”"
   }
 }

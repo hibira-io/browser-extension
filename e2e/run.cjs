@@ -80,6 +80,15 @@ const assert = (ok, msg) => {
   await panel.waitForFunction(() => document.querySelectorAll('.msg.hibi').length >= 4 && document.querySelector('#send:not([hidden])'), null, { timeout: 20000 });
   await site.waitForSelector('.ok');
   assert((await site.textContent('h1')).includes(L.shipped), 'order is shipped after approval');
+  const verdict = await (await fetch(`http://localhost:${process.env.PORT ?? 5174}/demo/last-verify`)).text();
+  assert(verdict.startsWith('Verified:'), `verified with evidence before reporting done (${verdict})`);
+  await panel.click('#menu');
+  await panel.waitForSelector('.modes:not([hidden]) .mode', { timeout: 10000 });
+  assert((await panel.$$('.modes .mode')).length === 3, 'model modes the plan allows');
+  await panel.click('.modes .mode:nth-of-type(2)');
+  assert((await panel.getAttribute('.modes .mode:nth-of-type(2)', 'aria-checked')) === 'true', 'picked a model mode');
+  await shot(`5-model-mode-${tag}`);
+  await panel.click('#menu');
   await shot(`4-done-${tag}`);
 
   // Sign-in pages are left alone.

@@ -38,7 +38,7 @@ The demo build adds the `tabs` permission and grants `northwind.example` up fron
 |------|------------|
 | `vendor/` | The Secretary core from pusher-server (agent loop, page tools, policy), copied by `scripts/sync-core.sh`; `vendor/SOURCE` names the commit. Change it in pusher-server, not here. |
 | `src/content/` | The content script: hosts the core's `LocalPage`, injected only into sites the person turned on |
-| `src/chrome/` | `ExtensionPage` (the core's `PageAdapter` over the content script), sign-in, per-site permissions |
+| `src/chrome/` | `ExtensionPage` (the core's `PageAdapter` over the content script), tab tools (`tabTools.ts`: list, open, switch and close tabs on the task's site), sign-in, per-site permissions |
 | `src/panel/` | The side panel |
 | `public/` | Manifest, panel HTML/CSS, icons, `_locales` |
 | `store/` | Chrome Web Store listing copy and privacy answers |

@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "이 폴더 그만 쓰기"
+  },
+  "modelMode": {
+    "message": "모델"
+  },
+  "modeAuto": {
+    "message": "자동"
+  },
+  "modeEconomy": {
+    "message": "절약"
+  },
+  "modeBalanced": {
+    "message": "균형"
+  },
+  "modePerformance": {
+    "message": "성능"
+  },
+  "modeAutoTip": {
+    "message": "Hibi가 단계마다 모델을 고릅니다"
+  },
+  "modeEconomyTip": {
+    "message": "가장 저렴하며 간단한 페이지에 적합"
+  },
+  "modeBalancedTip": {
+    "message": "모든 단계에 더 강한 모델 사용"
+  },
+  "modePerformanceTip": {
+    "message": "가장 강한 모델을 먼저 사용"
+  },
+  "waitingApproval": {
+    "message": "승인을 기다리는 중…"
+  },
+  "actHover": {
+    "message": "$1에 마우스를 올리는 중"
+  },
+  "actKey": {
+    "message": "$1 키를 누르는 중"
+  },
+  "actWait": {
+    "message": "페이지를 기다리는 중"
+  },
+  "actVerify": {
+    "message": "결과 확인 중"
+  },
+  "actTabs": {
+    "message": "탭 작업 중"
+  },
+  "sumCloseTab": {
+    "message": "\"$1\" 탭 닫기"
   }
 }

@@ -50,6 +50,7 @@ function orderPage(lang, o, saved) {
 
 // The scripted stand-in for the model, speaking the Secretary API's turn
 // format: one fixed chore, driven by the refs in the latest page read.
+let lastVerify = '';
 function scriptedTurn(req) {
   const L = S[pickLang(req.locale)];
   const step = req.messages.filter((m) => m.role === 'assistant').length;
@@ -64,7 +65,13 @@ function scriptedTurn(req) {
     case 2: content = [use('read_page', {})]; break;
     case 3: content = [use('select', { ref: ref(`"${L.carrier}"`), value: 'DHL' }), use('type', { ref: ref(`"${L.tracking}"`), text: 'JD014600' })]; break;
     case 4: content = [{ type: 'text', text: L.filled }, use('click', { ref: ref(`"${L.save}"`) })]; break;
-    default: content = [{ type: 'text', text: L.done }];
+    // Evidence before "done": the saved banner must be on the page.
+    case 5: content = [use('verify', { text: L.saved })]; break;
+    default: {
+      const verdict = [...req.messages].reverse().flatMap((m) => m.content).find((b) => b.type === 'tool_result' && /verified/i.test(String(b.content)));
+      lastVerify = String(verdict?.content ?? '');
+      content = [{ type: 'text', text: lastVerify.startsWith('Verified') ? L.done : lastVerify }];
+    }
   }
   return {
     message: { role: 'assistant', content },
@@ -87,8 +94,9 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE' };
   if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+  if (url.pathname === '/demo/last-verify') return res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }).end(lastVerify);
   if (url.pathname === '/secretary/v1/me') {
-    const me = { workspace: 'Personal', auto_mode: false, branding: true, user: 'demo@example.com', enabled: true, tasks: { used: 3, included: 30, extra: 0 } };
+    const me = { workspace: 'Personal', auto_mode: false, branding: true, user: 'demo@example.com', enabled: true, tasks: { used: 3, included: 30, extra: 0 }, model_mode: 'auto', model_modes: ['auto', 'economy', 'balanced'] };
     return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(me));
   }
   if (url.pathname === '/secretary/v1/turn' && req.method === 'POST') {

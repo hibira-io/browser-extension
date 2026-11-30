@@ -5,7 +5,7 @@
 // page (a form post, a link) carries on after the load.
 
 import { isImageResult, repairInput, resultText, toolSpecs } from './tools';
-import type { Block, Message, Summary, Tool, TurnResult } from './types';
+import { DEFAULT_TOOL_TIMEOUT, type Block, type Message, type Summary, type Tool, type TurnResult } from './types';
 
 /** Tool calls one question may make. */
 export const MAX_STEPS = 60;
@@ -19,6 +19,8 @@ export interface TurnRequest {
   page: { url: string; title: string };
   locale: string;
   mode: '' | 'auto';
+  /** The model mode the person picked (auto, economy, balanced, performance); '' = the workspace's. */
+  model_mode?: string;
   task_id: string;
   decisions: { approved: number; declined: number; auto: number };
   steps?: AuditStep[];
@@ -28,6 +30,18 @@ export interface TurnRequest {
 export interface Transport {
   turn(req: TurnRequest, signal: AbortSignal): Promise<TurnResult>;
 }
+
+/**
+ * Where a task is: planning (waiting for the model), executing (a tool
+ * runs), waiting_approval (a change waits for the person), then completed
+ * (the model answered in words), failed or cancelled. The panel and a
+ * paired phone show it; paused and recovering are the panel's (a page load
+ * resumes, a failed action is retried by the model).
+ */
+export type TaskState = 'planning' | 'executing' | 'waiting_approval' | 'completed' | 'failed' | 'cancelled';
+
+/** Identical calls in a row that are refused as repeats (the model is stuck). */
+export const MAX_REPEATS = 3;
 
 export type StepState = 'running' | 'waiting' | 'done' | 'failed' | 'declined' | 'refused';
 
@@ -69,6 +83,10 @@ export interface RunHooks {
   /** The audit log's steps that ended since the last turn, taken. */
   audit?: () => AuditStep[];
   onTurn?: (out: TurnResult) => void;
+  /** The task's state as it moves (TaskState). */
+  onState?: (state: TaskState) => void;
+  /** The model mode the person picked ('' = the workspace's). */
+  modelMode?: () => string;
   save: (state: RunState) => void;
   signal: AbortSignal;
 }
@@ -113,14 +131,46 @@ export async function resume(state: RunState, h: RunHooks): Promise<RunState> {
 }
 
 async function loop(s: RunState, h: RunHooks, carried?: { approved: number; declined: number; auto: number }): Promise<RunState> {
+  try {
+    const out = await run(s, h, carried);
+    h.onState?.('completed');
+    return out;
+  } catch (err) {
+    h.onState?.((err as Error).name === 'AbortError' ? 'cancelled' : 'failed');
+    throw err;
+  }
+}
+
+/** Runs tool with its timeout, failing the call (not the task) when it takes too long. */
+function withTimeout<T>(p: Promise<T>, ms: number, name: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${name} took longer than ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/** The call as a key, to notice the model repeating itself. */
+function callKey(name: string, input: Record<string, unknown>): string {
+  try {
+    return name + ' ' + JSON.stringify(input);
+  } catch {
+    return name;
+  }
+}
+
+async function run(s: RunState, h: RunHooks, carried?: { approved: number; declined: number; auto: number }): Promise<RunState> {
   const { signal } = h;
+  let lastCall = '';
+  let repeats = 0;
   let steps = 0;
   let decisions = carried ?? { approved: 0, declined: 0, auto: 0 };
   for (;;) {
     h.save({ messages: s.messages, taskId: s.taskId });
     const tools = h.tools();
+    h.onState?.('planning');
     const out = await h.transport.turn(
-      { messages: s.messages, tools: toolSpecs(tools), page: h.page(), locale: h.locale(), mode: h.auto() ? 'auto' : '', task_id: s.taskId, decisions, steps: h.audit?.() ?? [] },
+      { messages: s.messages, tools: toolSpecs(tools), page: h.page(), locale: h.locale(), mode: h.auto() ? 'auto' : '', model_mode: h.modelMode?.() || undefined, task_id: s.taskId, decisions, steps: h.audit?.() ?? [] },
       signal,
     );
     decisions = { approved: 0, declined: 0, auto: 0 };
@@ -142,6 +192,7 @@ async function loop(s: RunState, h: RunHooks, carried?: { approved: number; decl
     }
     const results: Block[] = [];
     const images: Block[] = [];
+    h.onState?.('executing');
     for (let k = 0; k < uses.length; k++) {
       const u = uses[k];
       steps++;
@@ -153,6 +204,14 @@ async function loop(s: RunState, h: RunHooks, carried?: { approved: number; decl
       try {
         if (signal.aborted) throw new DOMException('stopped', 'AbortError');
         if (!tool) throw new Error(`there is no tool ${u.name ?? ''} on this page`);
+        const key = callKey(tool.name, input);
+        repeats = key === lastCall ? repeats + 1 : 1;
+        lastCall = key;
+        if (repeats >= MAX_REPEATS && tool.risk !== 'observe') {
+          h.onStep({ ...step, state: 'refused', error: 'repeated' });
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: `Refused: this is the same ${tool.name} call ${repeats} times in a row. Read the page and try another way, or tell the person what is in the way.`, is_error: true });
+          continue;
+        }
         h.onStep(step);
         const check = tool.check ? await tool.check(input) : { kind: 'run' as const };
         if (check.kind === 'refuse') {
@@ -166,6 +225,7 @@ async function loop(s: RunState, h: RunHooks, carried?: { approved: number; decl
             decisions.auto++;
           } else {
             h.onStep({ ...step, state: 'waiting' });
+            h.onState?.('waiting_approval');
             await tool.show?.(input);
             const summary = tool.summary ? await tool.summary(input) : { text: tool.name };
             const ok = await h.approve(tool, input, summary, signal).finally(() => tool.unshow?.());
@@ -176,12 +236,13 @@ async function loop(s: RunState, h: RunHooks, carried?: { approved: number; decl
               continue;
             }
             decisions.approved++;
+            h.onState?.('executing');
             h.onStep({ ...step, state: 'running' });
           }
         }
         // A page load during the tool picks up from here (resume).
         h.save({ messages: s.messages, taskId: s.taskId, pending: { results: [...results], current: u.id ?? '', rest: uses.slice(k + 1).map((x) => x.id ?? ''), url: h.page().url, decisions: { ...decisions } } });
-        const out = await tool.run(input, { signal });
+        const out = await withTimeout(tool.run(input, { signal }), tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT, tool.name);
         if (isImageResult(out)) {
           images.push({ type: 'image', media_type: out.image.media_type, data: out.image.data });
           content = out.text;

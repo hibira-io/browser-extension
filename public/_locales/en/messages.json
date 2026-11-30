@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "Stop using this folder"
+  },
+  "modelMode": {
+    "message": "Model"
+  },
+  "modeAuto": {
+    "message": "Auto"
+  },
+  "modeEconomy": {
+    "message": "Economy"
+  },
+  "modeBalanced": {
+    "message": "Balanced"
+  },
+  "modePerformance": {
+    "message": "Performance"
+  },
+  "modeAutoTip": {
+    "message": "Hibi picks a model for each step"
+  },
+  "modeEconomyTip": {
+    "message": "Lowest cost; best for simple pages"
+  },
+  "modeBalancedTip": {
+    "message": "A stronger model for every step"
+  },
+  "modePerformanceTip": {
+    "message": "The strongest model first"
+  },
+  "waitingApproval": {
+    "message": "Waiting for your approval…"
+  },
+  "actHover": {
+    "message": "Pointing at $1"
+  },
+  "actKey": {
+    "message": "Pressing $1"
+  },
+  "actWait": {
+    "message": "Waiting for the page"
+  },
+  "actVerify": {
+    "message": "Checking the result"
+  },
+  "actTabs": {
+    "message": "Working with tabs"
+  },
+  "sumCloseTab": {
+    "message": "Close the tab “$1”"
   }
 }

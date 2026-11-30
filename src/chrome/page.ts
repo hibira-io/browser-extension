@@ -4,6 +4,7 @@
 // script when the page is new, checks responses before reporting success.
 
 import type { PageAdapter, PageSignals } from '../../vendor/secretary/core/page';
+import type { Expectation } from '../../vendor/secretary/core/dom';
 import type { Target } from '../../vendor/secretary/core/policy';
 import type { AttachCall, ImageCall, ImageReply, PageCall, PageMethod, PageReply } from './protocol';
 import { isOn, originPattern } from './sites';
@@ -18,7 +19,16 @@ export class ExtensionPage implements PageAdapter {
 
   current = { url: '', title: '' };
 
-  constructor(readonly tabId: number, readonly origin: string) {}
+  constructor(public tabId: number, readonly origin: string) {}
+
+  /** Moves the task to another tab on the same site (switch_tab, open_tab). */
+  async retarget(tabId: number): Promise<void> {
+    const tab = await chrome.tabs.get(tabId);
+    if (originPattern(tab.url ?? '') !== this.origin) throw new SiteChangedError('that tab is on another site; Hibi works on one site at a time');
+    this.tabId = tabId;
+    this.uncertain = false;
+    await this.refresh();
+  }
 
   async refresh(): Promise<void> {
     const tab = await chrome.tabs.get(this.tabId);
@@ -64,7 +74,7 @@ export class ExtensionPage implements PageAdapter {
   }
 
   private async call<T>(method: PageMethod, ...args: unknown[]): Promise<T> {
-    const writes = ["click", "navigate", "back", "type", "choose"].includes(method);
+    const writes = ["click", "navigate", "back", "type", "choose", "doubleClick", "pressKey"].includes(method);
     if (writes && this.uncertain) throw new Error("Action outcome unknown. Inspect the page before requesting another action.");
     await this.ready();
     // Messages are JSON: a trailing undefined would arrive as null and
@@ -82,7 +92,7 @@ export class ExtensionPage implements PageAdapter {
     if (!reply && writes) this.uncertain = true;
     if (!reply) throw new Error('the page did not answer; read the page again');
     if (!reply.ok) throw new Error(reply.error);
-    if (method === 'click' || method === 'navigate' || method === 'back') {
+    if (method === 'click' || method === 'navigate' || method === 'back' || method === 'doubleClick' || method === 'pressKey') {
       await settleLoad(this.tabId);
       await this.refresh();
     }
@@ -103,6 +113,26 @@ export class ExtensionPage implements PageAdapter {
   unpoint() { this.call<void>('unpoint').catch(() => undefined); }
   settle() { return this.call<void>('settle'); }
   signals() { return this.call<PageSignals>('signals'); }
+  hover(ref: string) { return this.call<void>('hover', ref); }
+  doubleClick(ref: string) { return this.call<void>('doubleClick', ref); }
+  pressKey(ref: string, key: string) { return this.call<void>('pressKey', ref, key); }
+  waitFor(text: string, ms: number) { return this.call<boolean>('waitFor', text, ms); }
+  extract(ref: string) { return this.call<unknown>('extract', ref); }
+  verify(e: Expectation & { ref?: string }) { return this.call<{ ok: boolean; evidence: string[] }>('verify', e); }
+
+  /** Forward and reload run in the browser, not the page (the page goes away). */
+  async forward(): Promise<void> {
+    await this.ready();
+    await chrome.tabs.goForward(this.tabId);
+    await settleLoad(this.tabId);
+    await this.refresh();
+  }
+  async reload(): Promise<void> {
+    await this.ready();
+    await chrome.tabs.reload(this.tabId);
+    await settleLoad(this.tabId);
+    await this.refresh();
+  }
 }
 
 async function waitLoaded(tabId: number, timeout = 10_000): Promise<void> {

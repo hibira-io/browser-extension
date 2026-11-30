@@ -13,6 +13,7 @@ import { BASE } from '../chrome/config';
 import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/folder';
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
+import { tabTools } from '../chrome/tabTools';
 import { isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 
 const t = (key: string, ...subs: string[]): string => chrome.i18n.getMessage(key, subs) || key;
@@ -55,6 +56,12 @@ let agentKey = '';
 let running: AbortController | null = null;
 let tab: chrome.tabs.Tab | null = null;
 let thinking: HTMLElement | null = null;
+// The model mode the person picked ('' = the workspace's), and the modes
+// their plan allows (from /me).
+let modelMode = '';
+let modelModes: string[] = [];
+const MODE_KEY: Record<string, string> = { auto: 'modeAuto', economy: 'modeEconomy', balanced: 'modeBalanced', performance: 'modePerformance' };
+chrome.storage.local.get('modelMode').then((v) => (modelMode = typeof v.modelMode === 'string' ? v.modelMode : ''), () => undefined);
 
 declare const __DEMO__: boolean;
 
@@ -124,7 +131,47 @@ function renderAccount(email: string | null): void {
     await refresh();
   });
   links.append(billing, ...(off ? [off] : []), out);
-  account.append(who, links);
+  account.append(who, modeRow(), links);
+  if (!modelModes.length) {
+    transport
+      .me()
+      .then((info) => {
+        modelModes = info.model_modes ?? [];
+        if (!modelMode && info.model_mode) modelMode = info.model_mode;
+        if (modelModes.length && !account.hidden) renderAccount(email);
+      })
+      .catch(() => undefined);
+  }
+}
+
+/** The model mode picker: one button per mode the plan allows. */
+function modeRow(): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'modes';
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', t('modelMode'));
+  row.hidden = modelModes.length === 0;
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = t('modelMode');
+  row.append(label);
+  for (const m of modelModes) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mode';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String((modelMode || 'auto') === m));
+    b.textContent = t(MODE_KEY[m] ?? m);
+    b.dataset.tip = t(MODE_KEY[m] + 'Tip');
+    b.title = b.dataset.tip;
+    b.addEventListener('click', () => {
+      modelMode = m;
+      void chrome.storage.local.set({ modelMode: m });
+      for (const x of Array.from(row.querySelectorAll('button'))) x.setAttribute('aria-checked', String(x === b));
+    });
+    row.append(b);
+  }
+  return row;
 }
 
 function linkButton(text: string, action: () => void): HTMLButtonElement {
@@ -234,7 +281,28 @@ function activity(step: Step): string {
       return t('actScroll');
     case 'navigate':
     case 'go_back':
+    case 'go_forward':
+    case 'reload':
       return t('actNavigate');
+    case 'double_click':
+      return t('actClick', name);
+    case 'clear':
+      return t('actType', name);
+    case 'hover':
+      return t('actHover', name);
+    case 'press_key':
+      return t('actKey', String(step.input.key ?? ''));
+    case 'wait':
+      return t('actWait');
+    case 'extract':
+      return t('actRead');
+    case 'verify':
+      return t('actVerify');
+    case 'list_tabs':
+    case 'switch_tab':
+    case 'open_tab':
+    case 'close_tab':
+      return t('actTabs');
     default:
       return step.tool;
   }
@@ -345,7 +413,7 @@ async function run(): Promise<void> {
   // The send is a click, so Chrome may ask again for the folder here.
   const folder = await usableFolder(true).catch(() => null);
   if (!page) page = new ExtensionPage(tab.id, origin);
-  tools = [...builtinTools(page, () => pickLang(chrome.i18n.getUILanguage())).filter((x) => x.name !== 'point'), ...(folder ? folderTools(page) : [])];
+  tools = [...builtinTools(page, () => pickLang(chrome.i18n.getUILanguage())).filter((x) => x.name !== 'point'), ...tabTools(page), ...(folder ? folderTools(page) : [])];
   await page.refresh();
   const current = page;
   current.beginRequest();
@@ -369,6 +437,10 @@ async function run(): Promise<void> {
       onMessages,
       onStep,
       onTurn: showUsage,
+      onState: (st) => {
+        if (thinking) thinking.textContent = t(st === 'waiting_approval' ? 'waitingApproval' : 'working');
+      },
+      modelMode: () => modelMode,
       save: (s) => {
         state = { messages: s.messages, taskId: s.taskId };
       },

@@ -60,7 +60,21 @@ export interface Tool {
   run: (input: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
   /** A tool another part of the page registered (not built in). */
   custom?: boolean;
+  /**
+   * How much a call can change: observe (reads only), navigate (moves
+   * around), interact (changes what is on screen, nothing saved) or write
+   * (may save, send, pay or delete; check asks first). For the audit log
+   * and the docs; check decides each call.
+   */
+  risk?: Risk;
+  /** The longest a call may run, in ms (default DEFAULT_TOOL_TIMEOUT). */
+  timeoutMs?: number;
 }
+
+export type Risk = 'observe' | 'navigate' | 'interact' | 'write';
+
+/** The longest a tool call runs before it fails with a timeout. */
+export const DEFAULT_TOOL_TIMEOUT = 30_000;
 
 export interface Summary {
   text: string;
@@ -72,6 +86,9 @@ export interface Summary {
 export type Check = { kind: 'run' } | { kind: 'ask'; why: string } | { kind: 'refuse'; why: string };
 
 export interface TurnResult {
+  /** The model and routing tier that answered (internal/secretary routing.go). */
+  model?: string;
+  tier?: string;
   message: Message;
   stop_reason: string;
   task_id: string;
@@ -91,4 +108,7 @@ export interface PanelInfo {
   user_name?: string;
   enabled: boolean;
   tasks: { used: number; included: number; extra: number };
+  /** The workspace's model mode, and the modes the plan lets the person pick (internal/secretary routing.go). */
+  model_mode?: string;
+  model_modes?: string[];
 }

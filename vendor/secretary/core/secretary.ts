@@ -6,7 +6,7 @@
 import { HttpTransport, SecretaryError, type Auth, type HandoffCommand, type HandoffTransport } from './api';
 import { pickLang, t, textLang, type Lang } from './i18n';
 import { LocalPage, type PageAdapter } from './page';
-import { Panel } from './panel';
+import { Panel, type Launcher, type Theme } from './panel';
 import { ask, resume, type RunState, type Transport } from './runner';
 import { builtinTools, customTool } from './tools';
 import type { ObjectSchema } from './schema';
@@ -25,6 +25,12 @@ export interface SecretaryOptions extends Auth {
   lang?: string;
   /** Launcher side. */
   position?: 'right' | 'left';
+  /** Colors: 'auto' follows the visitor's system (default), or 'light' / 'dark'. */
+  theme?: Theme;
+  /** 'bubble' (default), 'pill' (face and "Ask Hibi"), or 'none' when the site opens the panel with its own button. */
+  launcher?: Launcher;
+  /** Distance from the page's edge and bottom in pixels (default 20, 20). */
+  offset?: { x: number; y: number };
   /** Mount the panel inside this element instead of a floating launcher. */
   mount?: HTMLElement;
   /** Open the panel at start. */
@@ -168,6 +174,9 @@ export class Secretary {
         handoff: this.o.handoff !== false && !!this.handoffs(),
         mount: this.o.mount,
         position: this.o.position,
+        theme: this.o.theme,
+        launcher: this.o.launcher,
+        offset: this.o.offset,
         nonce: this.o.nonce,
       },
       {

@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "Ngừng dùng thư mục này"
+  },
+  "modelMode": {
+    "message": "Mô hình"
+  },
+  "modeAuto": {
+    "message": "Tự động"
+  },
+  "modeEconomy": {
+    "message": "Tiết kiệm"
+  },
+  "modeBalanced": {
+    "message": "Cân bằng"
+  },
+  "modePerformance": {
+    "message": "Hiệu năng"
+  },
+  "modeAutoTip": {
+    "message": "Hibi chọn mô hình cho từng bước"
+  },
+  "modeEconomyTip": {
+    "message": "Chi phí thấp nhất, hợp với trang đơn giản"
+  },
+  "modeBalancedTip": {
+    "message": "Dùng mô hình mạnh hơn cho mọi bước"
+  },
+  "modePerformanceTip": {
+    "message": "Ưu tiên mô hình mạnh nhất"
+  },
+  "waitingApproval": {
+    "message": "Đang chờ bạn duyệt…"
+  },
+  "actHover": {
+    "message": "Đang rê chuột lên $1"
+  },
+  "actKey": {
+    "message": "Đang nhấn $1"
+  },
+  "actWait": {
+    "message": "Đang chờ trang"
+  },
+  "actVerify": {
+    "message": "Đang kiểm tra kết quả"
+  },
+  "actTabs": {
+    "message": "Đang thao tác với thẻ"
+  },
+  "sumCloseTab": {
+    "message": "Đóng thẻ \"$1\""
   }
 }

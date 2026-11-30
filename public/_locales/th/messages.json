@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "เลิกใช้โฟลเดอร์นี้"
+  },
+  "modelMode": {
+    "message": "โมเดล"
+  },
+  "modeAuto": {
+    "message": "อัตโนมัติ"
+  },
+  "modeEconomy": {
+    "message": "ประหยัด"
+  },
+  "modeBalanced": {
+    "message": "สมดุล"
+  },
+  "modePerformance": {
+    "message": "ประสิทธิภาพ"
+  },
+  "modeAutoTip": {
+    "message": "Hibi เลือกโมเดลให้แต่ละขั้นตอน"
+  },
+  "modeEconomyTip": {
+    "message": "ถูกที่สุด เหมาะกับหน้าง่ายๆ"
+  },
+  "modeBalancedTip": {
+    "message": "ใช้โมเดลที่เก่งขึ้นทุกขั้นตอน"
+  },
+  "modePerformanceTip": {
+    "message": "ใช้โมเดลที่เก่งที่สุดก่อน"
+  },
+  "waitingApproval": {
+    "message": "กำลังรอให้คุณอนุมัติ…"
+  },
+  "actHover": {
+    "message": "กำลังชี้ที่ $1"
+  },
+  "actKey": {
+    "message": "กำลังกด $1"
+  },
+  "actWait": {
+    "message": "กำลังรอหน้าเว็บ"
+  },
+  "actVerify": {
+    "message": "กำลังตรวจผลลัพธ์"
+  },
+  "actTabs": {
+    "message": "กำลังจัดการแท็บ"
+  },
+  "sumCloseTab": {
+    "message": "ปิดแท็บ \"$1\""
   }
 }

@@ -109,5 +109,53 @@
   },
   "forgetFolder": {
     "message": "このフォルダを使わない"
+  },
+  "modelMode": {
+    "message": "モデル"
+  },
+  "modeAuto": {
+    "message": "自動"
+  },
+  "modeEconomy": {
+    "message": "エコノミー"
+  },
+  "modeBalanced": {
+    "message": "バランス"
+  },
+  "modePerformance": {
+    "message": "パフォーマンス"
+  },
+  "modeAutoTip": {
+    "message": "手順ごとに Hibi がモデルを選びます"
+  },
+  "modeEconomyTip": {
+    "message": "最も低コスト。シンプルなページ向け"
+  },
+  "modeBalancedTip": {
+    "message": "すべての手順で強めのモデルを使います"
+  },
+  "modePerformanceTip": {
+    "message": "最も強いモデルを優先します"
+  },
+  "waitingApproval": {
+    "message": "承認を待っています…"
+  },
+  "actHover": {
+    "message": "$1 にマウスを重ねています"
+  },
+  "actKey": {
+    "message": "$1 キーを押しています"
+  },
+  "actWait": {
+    "message": "ページを待っています"
+  },
+  "actVerify": {
+    "message": "結果を確認しています"
+  },
+  "actTabs": {
+    "message": "タブを操作しています"
+  },
+  "sumCloseTab": {
+    "message": "タブ「$1」を閉じる"
   }
 }

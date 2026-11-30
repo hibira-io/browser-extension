@@ -7,6 +7,7 @@ export type PageMethod = Exclude<keyof PageAdapter, never>;
 /** The PageAdapter methods the content script runs; nothing else. */
 export const PAGE_METHODS: readonly PageMethod[] = [
   'read', 'find', 'describe', 'formFields', 'click', 'type', 'choose', 'scroll', 'navigate', 'back', 'point', 'unpoint', 'settle', 'signals',
+  'hover', 'doubleClick', 'pressKey', 'waitFor', 'extract', 'verify',
 ];
 
 export interface PageCall {

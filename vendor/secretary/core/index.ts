@@ -3,7 +3,7 @@
 export { Secretary, type SecretaryOptions } from './secretary';
 export { HttpTransport, SecretaryError, type Auth } from './api';
 export { LocalPage, type PageAdapter, type PageSignals } from './page';
-export { Panel, type PanelOptions, type PanelEvents } from './panel';
+export { Panel, type PanelOptions, type PanelEvents, type Theme, type Launcher } from './panel';
 export { ask, resume, trimHistory, MAX_STEPS, type RunHooks, type RunState, type Step, type Transport, type TurnRequest } from './runner';
 export { builtinTools, customTool, toolSpecs, resultText } from './tools';
 export { authPage, decideClick, decideSelect, decideType, type Decision, type Target } from './policy';
