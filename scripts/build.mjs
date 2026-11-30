@@ -25,6 +25,7 @@ const opts = {
     background: 'src/background/main.ts',
     content: 'src/content/main.ts',
     panel: 'src/panel/main.ts',
+    mic: 'src/mic/main.ts',
   },
   bundle: true,
   format: 'esm',
@@ -36,7 +37,7 @@ const opts = {
 };
 // The content script is injected as a classic script.
 const content = { ...opts, entryPoints: { content: 'src/content/main.ts' }, format: 'iife' };
-const rest = { ...opts, entryPoints: { background: opts.entryPoints.background, panel: opts.entryPoints.panel } };
+const rest = { ...opts, entryPoints: { background: opts.entryPoints.background, panel: opts.entryPoints.panel, mic: opts.entryPoints.mic } };
 if (watch) {
   for (const o of [content, rest]) await (await context(o)).watch();
   console.log('watching…');

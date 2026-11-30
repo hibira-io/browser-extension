@@ -32,6 +32,29 @@ const assert = (ok, msg) => {
   const site = await ctx.newPage();
   const panel = await ctx.newPage();
   await panel.setViewportSize({ width: 400, height: 800 });
+  // Headless Chromium has no speech service: a stand-in recognizer says
+  // window.__say, as a partial first and then as a finished sentence.
+  await panel.addInitScript(() => {
+    class FakeRecognition {
+      start() {
+        const words = (window.__say ?? []).slice();
+        const emit = (isFinal) => {
+          const results = words.map((w) => Object.assign([{ transcript: w }], { isFinal }));
+          this.onresult?.({ resultIndex: 0, results });
+        };
+        setTimeout(() => emit(false), 150);
+        this.timer = setTimeout(() => emit(true), 1500);
+      }
+      stop() {
+        setTimeout(() => this.onend?.(), 50);
+      }
+      abort() {
+        clearTimeout(this.timer);
+        this.onend?.();
+      }
+    }
+    window.SpeechRecognition = FakeRecognition;
+  });
 
   const tabOf = (prefix) => sw.evaluate(async (p) => (await chrome.tabs.query({ url: `${p}/*` }))[0]?.id, prefix);
   const shot = async (name) => {
@@ -80,7 +103,56 @@ const assert = (ok, msg) => {
   await panel.waitForFunction(() => document.querySelectorAll('.msg.hibi').length >= 4 && document.querySelector('#send:not([hidden])'), null, { timeout: 20000 });
   await site.waitForSelector('.ok');
   assert((await site.textContent('h1')).includes(L.shipped), 'order is shipped after approval');
+  const verdict = await (await fetch(`http://localhost:${process.env.PORT ?? 5174}/demo/last-verify`)).text();
+  assert(verdict.startsWith('Verified:'), `verified with evidence before reporting done (${verdict})`);
+  await panel.click('#menu');
+  await panel.waitForSelector('#account .modes .mode', { timeout: 10000 });
+  assert((await panel.$$('#account .modes .mode')).length === 3, 'model modes the plan allows');
+  await panel.click('#account .modes .mode:nth-of-type(2)');
+  assert((await panel.getAttribute('#account .modes .mode:nth-of-type(2)', 'aria-checked')) === 'true', 'picked a model mode');
+  await shot(`5-model-mode-${tag}`);
+  await panel.click('#menu');
   await shot(`4-done-${tag}`);
+
+  // Voice: translation mode, speaking into the mic.
+  const spoken = LANG.startsWith('zh') ? '訂單 1042 請明天早上出貨' : 'Please ship order 1042 tomorrow morning';
+  await panel.evaluate((w) => (window.__say = [w]), spoken);
+  await panel.click('#mic');
+  await panel.waitForSelector('#voice:not([hidden]) .voice-live:not([hidden])');
+  await panel.click('#mic');
+  await panel.click('#voice [role="radio"]:nth-of-type(3)');
+  assert((await panel.getAttribute('#voice [role="radio"]:nth-of-type(3)', 'aria-checked')) === 'true', 'picked translation');
+  await panel.click('#mic');
+  await panel.waitForFunction((w) => document.querySelector('.voice-live .partial')?.textContent === w, spoken);
+  await shot(`6-voice-listening-${tag}`);
+  await panel.waitForTimeout(1600);
+  await panel.click('.voice-live button.primary');
+  await panel.waitForSelector('.msg.voicecard .voice-actions', { timeout: 10000 }).catch(async (e) => {
+    console.log(await panel.textContent('#log'));
+    await shot('fail');
+    throw e;
+  });
+  const said = await panel.textContent('.msg.voicecard:last-of-type .said');
+  assert(said && said !== spoken, `translated what was said (${said})`);
+  assert(!(await panel.$('.msg.approval:not(.approved)')), 'nothing sent or submitted by voice translation');
+  await shot(`6-voice-translate-${tag}`);
+
+  // Continue on the phone: a code, a phone asks, the person allows it.
+  const demo = `http://localhost:${process.env.PORT ?? 5174}`;
+  await panel.click('#phoneBtn');
+  await panel.waitForSelector('#phone:not([hidden]) img');
+  await shot(`7-phone-code-${tag}`);
+  await fetch(`${demo}/demo/phone/claim`);
+  await panel.waitForSelector('#phone .row button.primary', { timeout: 10000 });
+  assert((await panel.textContent('#phone strong')).includes('iPhone'), 'names the phone asking to connect');
+  await shot(`7-phone-allow-${tag}`);
+  await panel.click('#phone .row button.primary');
+  await panel.waitForSelector('#phone.on', { timeout: 10000 });
+  const seen = await (await fetch(`${demo}/demo/phone/state`)).json();
+  assert(seen.state?.items?.some((i) => i.k === 'me'), 'the phone gets the conversation');
+  assert(seen.state?.caps?.includes('insert'), 'the phone may dictate into the page');
+  await panel.click('#phone button.link');
+  await panel.waitForSelector('#phone', { state: 'hidden' });
 
   // Sign-in pages are left alone.
   await ctx.close();

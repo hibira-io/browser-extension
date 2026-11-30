@@ -13,7 +13,13 @@ import { BASE } from '../chrome/config';
 import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/folder';
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
-import { isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
+import { tabTools } from '../chrome/tabTools';
+import { granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
+import { BrowserSpeech } from '../../vendor/secretary/core/speech';
+import { insertIntoPage } from '../chrome/dictate';
+import { Voice, type VoicePrefs } from './voice';
+import { Phone, snapshotOf, type PhoneState } from './phone';
+import type { HandoffCommand } from '../../vendor/secretary/core/api';
 
 const t = (key: string, ...subs: string[]): string => chrome.i18n.getMessage(key, subs) || key;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -55,6 +61,12 @@ let agentKey = '';
 let running: AbortController | null = null;
 let tab: chrome.tabs.Tab | null = null;
 let thinking: HTMLElement | null = null;
+// The model mode the person picked ('' = the workspace's), and the modes
+// their plan allows (from /me).
+let modelMode = '';
+let modelModes: string[] = [];
+const MODE_KEY: Record<string, string> = { auto: 'modeAuto', economy: 'modeEconomy', balanced: 'modeBalanced', performance: 'modePerformance' };
+chrome.storage.local.get('modelMode').then((v) => (modelMode = typeof v.modelMode === 'string' ? v.modelMode : ''), () => undefined);
 
 declare const __DEMO__: boolean;
 
@@ -74,12 +86,16 @@ async function refresh(): Promise<void> {
   siteLabel.textContent = origin ? new URL(url).host : '';
   const session = await currentSession();
   renderAccount(session?.email ?? null);
+  phoneBtn.hidden = !session && !phone.active;
   gate.replaceChildren();
   gate.hidden = true;
   form.hidden = true;
   if (!session) return showGate(t('signInIntro'), t('signIn'), onSignIn);
   if (tab && tab.url === undefined) return showGate(t('needInvoke'));
   if (!origin) return showGate(t('unsupportedPage'));
+  if (!(await granted(url))) {
+    return showGate(t('allSitesIntro', new URL(url).host), t('allowSites'), onTurnOn);
+  }
   if (!(await isOn(url))) {
     return showGate(t('siteOffIntro', new URL(url).host), t('turnOn', new URL(url).host), onTurnOn);
   }
@@ -124,7 +140,47 @@ function renderAccount(email: string | null): void {
     await refresh();
   });
   links.append(billing, ...(off ? [off] : []), out);
-  account.append(who, links);
+  account.append(who, modeRow(), links);
+  if (!modelModes.length) {
+    transport
+      .me()
+      .then((info) => {
+        modelModes = info.model_modes ?? [];
+        if (!modelMode && info.model_mode) modelMode = info.model_mode;
+        if (modelModes.length && !account.hidden) renderAccount(email);
+      })
+      .catch(() => undefined);
+  }
+}
+
+/** The model mode picker: one button per mode the plan allows. */
+function modeRow(): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'modes';
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', t('modelMode'));
+  row.hidden = modelModes.length === 0;
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = t('modelMode');
+  row.append(label);
+  for (const m of modelModes) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mode';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String((modelMode || 'auto') === m));
+    b.textContent = t(MODE_KEY[m] ?? m);
+    b.dataset.tip = t(MODE_KEY[m] + 'Tip');
+    b.title = b.dataset.tip;
+    b.addEventListener('click', () => {
+      modelMode = m;
+      void chrome.storage.local.set({ modelMode: m });
+      for (const x of Array.from(row.querySelectorAll('button'))) x.setAttribute('aria-checked', String(x === b));
+    });
+    row.append(b);
+  }
+  return row;
 }
 
 function linkButton(text: string, action: () => void): HTMLButtonElement {
@@ -196,6 +252,9 @@ function ask(card: HTMLElement, yes: string, no: string): Promise<boolean> {
   });
 }
 
+// The approval waiting now, for the phone (phone.ts).
+let pendingApproval: { id: string; text: string; fields: string[]; card: HTMLElement } | null = null;
+
 function approvalCard(summary: Summary): Promise<boolean> {
   const card = document.createElement('div');
   card.className = 'msg approval';
@@ -212,7 +271,10 @@ function approvalCard(summary: Summary): Promise<boolean> {
     card.append(ul);
   }
   log.append(card);
-  return ask(card, t('approve'), t('decline'));
+  pendingApproval = { id: waitingStep || `approval-${Date.now()}`, text: summary.text, fields: summary.fields ?? [], card };
+  return ask(card, t('approve'), t('decline')).finally(() => {
+    pendingApproval = null;
+  });
 }
 
 const stepLines = new Map<string, HTMLElement>();
@@ -234,7 +296,28 @@ function activity(step: Step): string {
       return t('actScroll');
     case 'navigate':
     case 'go_back':
+    case 'go_forward':
+    case 'reload':
       return t('actNavigate');
+    case 'double_click':
+      return t('actClick', name);
+    case 'clear':
+      return t('actType', name);
+    case 'hover':
+      return t('actHover', name);
+    case 'press_key':
+      return t('actKey', String(step.input.key ?? ''));
+    case 'wait':
+      return t('actWait');
+    case 'extract':
+      return t('actRead');
+    case 'verify':
+      return t('actVerify');
+    case 'list_tabs':
+    case 'switch_tab':
+    case 'open_tab':
+    case 'close_tab':
+      return t('actTabs');
     default:
       return step.tool;
   }
@@ -345,7 +428,7 @@ async function run(): Promise<void> {
   // The send is a click, so Chrome may ask again for the folder here.
   const folder = await usableFolder(true).catch(() => null);
   if (!page) page = new ExtensionPage(tab.id, origin);
-  tools = [...builtinTools(page, () => pickLang(chrome.i18n.getUILanguage())).filter((x) => x.name !== 'point'), ...(folder ? folderTools(page) : [])];
+  tools = [...builtinTools(page, () => pickLang(chrome.i18n.getUILanguage())).filter((x) => x.name !== 'point'), ...tabTools(page), ...(folder ? folderTools(page) : [])];
   await page.refresh();
   const current = page;
   current.beginRequest();
@@ -369,6 +452,10 @@ async function run(): Promise<void> {
       onMessages,
       onStep,
       onTurn: showUsage,
+      onState: (st) => {
+        if (thinking) thinking.textContent = t(st === 'waiting_approval' ? 'waitingApproval' : 'working');
+      },
+      modelMode: () => modelMode,
       save: (s) => {
         state = { messages: s.messages, taskId: s.taskId };
       },
@@ -390,6 +477,67 @@ async function run(): Promise<void> {
     await refresh();
   }
 }
+
+// Voice: the mic button and its bar (voice.ts). The microphone is granted on
+// an extension page (mic.html), because a side panel can't show Chrome's
+// microphone prompt.
+const voice = new Voice({
+  t,
+  speech: new BrowserSpeech(),
+  translate: (req) => transport.translate(req),
+  uiLang: chrome.i18n.getUILanguage(),
+  input,
+  log,
+  bar: $('voice'),
+  mic: $<HTMLButtonElement>('mic'),
+  send: () => void run(),
+  busy: () => running !== null,
+  insert: async (text) => (tab?.id && tab.url ? insertIntoPage(tab.id, tab.url, text) : 'none'),
+  copy: (text) => navigator.clipboard.writeText(text),
+  micSetup: () => void chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') }),
+  load: async () => ((await chrome.storage.local.get('voice')).voice ?? {}) as Partial<VoicePrefs>,
+  save: (p) => chrome.storage.local.set({ voice: p }),
+});
+// Continue on the phone (phone.ts).
+const INSERT_NOTE: Record<string, string> = { none: 'dictNoField', private: 'dictPrivate', signin: 'dictSignin', off: 'dictSiteOff' };
+function phoneCommand(c: HandoffCommand): void {
+  if (c.type === 'stop') running?.abort();
+  else if (c.type === 'approve' || c.type === 'decline') {
+    if (!pendingApproval || pendingApproval.id !== c.ref) return;
+    const sel = c.type === 'approve' ? '.row button.primary' : '.row button:not(.primary)';
+    (pendingApproval.card.querySelector(sel) as HTMLButtonElement | null)?.click();
+  } else if (c.type === 'ask' && c.text) {
+    input.value = c.text;
+    if (!running) void run();
+  } else if (c.type === 'insert' && c.text) {
+    const text = c.text;
+    void (tab?.id && tab.url ? insertIntoPage(tab.id, tab.url, text) : Promise.resolve('none' as const)).then((res) => {
+      if (res !== 'ok') say('note', t(INSERT_NOTE[res] ?? 'dictNoField'));
+    });
+  }
+}
+const phoneBtn = $<HTMLButtonElement>('phoneBtn');
+const phone = new Phone({
+  t,
+  transport,
+  mount: $('phone'),
+  button: phoneBtn,
+  snapshot: () =>
+    snapshotOf(log, {
+      busy: running !== null,
+      lang: chrome.i18n.getUILanguage(),
+      pending: pendingApproval && { id: pendingApproval.id, text: pendingApproval.text, fields: pendingApproval.fields },
+    }),
+  run: phoneCommand,
+  load: async () => ((await chrome.storage.session.get('phone')).phone ?? null) as PhoneState | null,
+  save: (p) => chrome.storage.session.set({ phone: p }),
+});
+new MutationObserver(() => phone.nudge()).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state', 'class'] });
+
+// Leaving the tab ends listening, keeping what was said.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && voice.listening) voice.stop();
+});
 
 chrome.tabs.onActivated.addListener(() => void (running ? undefined : refresh()));
 chrome.tabs.onUpdated.addListener((id, info) => {

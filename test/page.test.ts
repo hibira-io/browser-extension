@@ -20,6 +20,7 @@ beforeEach(() => {
     },
     scripting: { executeScript: async () => [] },
     permissions: { contains: async () => granted },
+    storage: { local: { get: async () => ({}) } },
   });
 });
 

@@ -460,3 +460,192 @@ export function formSummary(el: Element): string[] {
   }
   return out;
 }
+
+/** Moves the pointer over an element, for menus and tooltips that open on hover. */
+export async function hover(el: Element) {
+  await scrollTo(el);
+  const { x, y } = centre(el);
+  const opts = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, view: window };
+  el.dispatchEvent(new PointerEvent('pointerover', opts));
+  el.dispatchEvent(new PointerEvent('pointerenter', { ...opts, bubbles: false }));
+  el.dispatchEvent(new MouseEvent('mouseover', opts));
+  el.dispatchEvent(new MouseEvent('mouseenter', { ...opts, bubbles: false }));
+  el.dispatchEvent(new PointerEvent('pointermove', opts));
+  el.dispatchEvent(new MouseEvent('mousemove', opts));
+}
+
+/** Double-clicks like a person: two clicks, then dblclick. */
+export async function doubleClick(el: Element) {
+  await click(el);
+  await click(el);
+  const { x, y } = centre(el);
+  el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, detail: 2, view: window }));
+}
+
+/** The keys press_key may press. */
+export const KEYS: Record<string, { code: string; keyCode: number }> = {
+  Enter: { code: 'Enter', keyCode: 13 },
+  Escape: { code: 'Escape', keyCode: 27 },
+  Tab: { code: 'Tab', keyCode: 9 },
+  Backspace: { code: 'Backspace', keyCode: 8 },
+  Delete: { code: 'Delete', keyCode: 46 },
+  ' ': { code: 'Space', keyCode: 32 },
+  ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+  ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  PageUp: { code: 'PageUp', keyCode: 33 },
+  PageDown: { code: 'PageDown', keyCode: 34 },
+  Home: { code: 'Home', keyCode: 36 },
+  End: { code: 'End', keyCode: 35 },
+};
+
+/** The key's name as KEYS spells it ("esc", "down", "space" are understood), or "". */
+export function keyName(raw: string): string {
+  const k = raw.trim();
+  const alias: Record<string, string> = { esc: 'Escape', return: 'Enter', space: ' ', spacebar: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', del: 'Delete' };
+  const hit = alias[k.toLowerCase()] ?? Object.keys(KEYS).find((n) => n.toLowerCase() === k.toLowerCase());
+  return hit ?? '';
+}
+
+/** Presses one key on el (or what has focus). */
+export async function pressKey(el: Element | null, key: string) {
+  const name = keyName(key);
+  if (!name) throw new Error(`press_key presses only ${Object.keys(KEYS).map((k) => (k === ' ' ? 'Space' : k)).join(', ')}`);
+  const target = el ?? document.activeElement ?? document.body;
+  if (el) {
+    await scrollTo(el);
+    if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+  }
+  const { code, keyCode } = KEYS[name];
+  const init = { key: name, code, keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true };
+  const go = target.dispatchEvent(new KeyboardEvent('keydown', init));
+  if (name === 'Enter' || name === ' ') target.dispatchEvent(new KeyboardEvent('keypress', init));
+  target.dispatchEvent(new KeyboardEvent('keyup', init));
+  if (go && name === 'Enter' && target instanceof HTMLInputElement && target.form) target.form.requestSubmit();
+}
+
+/** The page's visible text (textContent where innerText is missing). */
+function pageText(): string {
+  const b = document.body;
+  return b ? (b.innerText ?? b.textContent ?? '') : '';
+}
+
+/** Waits until text shows on the page (or ms pass); reports which. */
+export async function waitForText(text: string, ms: number): Promise<boolean> {
+  const want = text.trim().toLowerCase();
+  const end = Date.now() + Math.min(Math.max(ms, 0), 15_000);
+  for (;;) {
+    if (!want) {
+      await sleep(Math.min(ms, 15_000));
+      return true;
+    }
+    if (pageText().toLowerCase().includes(want)) return true;
+    if (Date.now() >= end) return false;
+    await sleep(200);
+  }
+}
+
+/** The tables and lists in root as data: rows of cells, items of lists (no secrets, capped). */
+export function extract(root: Element = document.body, maxRows = 50) {
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const tables = Array.from(root.querySelectorAll('table'))
+    .filter(visible)
+    .slice(0, 5)
+    .map((tbl) => {
+      const rows = Array.from(tbl.querySelectorAll('tr')).map((tr) =>
+        Array.from(tr.querySelectorAll('th,td')).map((c) =>
+          c.querySelector('input[type=password]') || c.closest('[data-secretary=private]') ? '••••' : clean((c as HTMLElement).innerText ?? c.textContent),
+        ),
+      );
+      const caption = clean(tbl.querySelector('caption')?.textContent) || nameOf(tbl);
+      return { caption, rows: rows.filter((r) => r.length).slice(0, maxRows), more: Math.max(0, rows.length - maxRows) };
+    });
+  const lists = Array.from(root.querySelectorAll('ul,ol,[role=list]'))
+    .filter((l) => visible(l) && !l.closest('nav') && l.children.length > 1)
+    .slice(0, 5)
+    .map((l) => Array.from(l.children).slice(0, maxRows).map((li) => clean((li as HTMLElement).innerText ?? li.textContent)));
+  return { tables, lists };
+}
+
+/** What verify checks; every given part must hold. */
+export interface Expectation {
+  text?: string;
+  absent_text?: string;
+  ref_value?: string;
+  url_contains?: string;
+}
+
+/** Checks the page against an expectation and says what it saw, as evidence. */
+export function verifyPage(e: Expectation, el: Element | null): { ok: boolean; evidence: string[] } {
+  const body = pageText().toLowerCase();
+  const evidence: string[] = [];
+  let ok = true;
+  if (e.text) {
+    const hit = body.includes(e.text.toLowerCase());
+    ok &&= hit;
+    evidence.push(`text "${e.text}" ${hit ? 'is on the page' : 'is not on the page'}`);
+  }
+  if (e.absent_text) {
+    const hit = body.includes(e.absent_text.toLowerCase());
+    ok &&= !hit;
+    evidence.push(`text "${e.absent_text}" ${hit ? 'is still on the page' : 'is gone'}`);
+  }
+  if (e.url_contains) {
+    const hit = location.href.includes(e.url_contains);
+    ok &&= hit;
+    evidence.push(`address ${hit ? 'contains' : 'does not contain'} "${e.url_contains}" (${location.pathname})`);
+  }
+  if (e.ref_value !== undefined) {
+    if (!el) {
+      ok = false;
+      evidence.push('the element is not on the page now');
+    } else {
+      const v = valueOf(el);
+      const hit = v.trim().toLowerCase() === e.ref_value.trim().toLowerCase();
+      ok &&= hit;
+      evidence.push(`the element's value is "${v}"`);
+    }
+  }
+  if (!evidence.length) return { ok: false, evidence: ['nothing to check: give text, absent_text, url_contains or ref with ref_value'] };
+  return { ok, evidence };
+}
+
+/**
+ * Types dictated or translated text into the field that has focus, only
+ * when the person pressed a button for it. It never presses Enter or
+ * submits, and refuses sign-in pages and password, card and one-time-code
+ * fields. It uses nothing from outside its body, so the extension can
+ * inject it into a tab on its own (chrome.scripting).
+ */
+export function insertFocused(text: string): 'ok' | 'none' | 'private' | 'signin' {
+  // Sign-in pages are the person's (policy.authPage, kept short here).
+  if (document.querySelector('input[type="password"]') || /\/(login|log-in|signin|sign-in|sign_in|signup|sign-up|register|password|forgot|2fa|otp|auth)(\/|$)/i.test(location.pathname)) return 'signin';
+  let el = document.activeElement as HTMLElement | null;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement;
+  if (!el || el === document.body || el.tagName === 'IFRAME') return 'none';
+  const auto = (el.getAttribute('autocomplete') ?? '').toLowerCase();
+  if (/(^|\s)(cc-|one-time-code|current-password|new-password)/.test(auto)) return 'private';
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (el instanceof HTMLInputElement) {
+      const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+      if (type === 'password') return 'private';
+      if (!['text', 'search', 'email', 'url', 'tel'].includes(type)) return 'none';
+    }
+    if (el.readOnly || el.disabled) return 'none';
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    el.setRangeText(text, start, end, 'end');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return 'ok';
+  }
+  if (el.isContentEditable) {
+    // execCommand keeps the page's own undo and editors' listeners working.
+    if (document.execCommand('insertText', false, text)) return 'ok';
+    el.append(document.createTextNode(text));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    return 'ok';
+  }
+  return 'none';
+}

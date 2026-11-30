@@ -50,6 +50,7 @@ function orderPage(lang, o, saved) {
 
 // The scripted stand-in for the model, speaking the Secretary API's turn
 // format: one fixed chore, driven by the refs in the latest page read.
+let lastVerify = '';
 function scriptedTurn(req) {
   const L = S[pickLang(req.locale)];
   const step = req.messages.filter((m) => m.role === 'assistant').length;
@@ -64,7 +65,13 @@ function scriptedTurn(req) {
     case 2: content = [use('read_page', {})]; break;
     case 3: content = [use('select', { ref: ref(`"${L.carrier}"`), value: 'DHL' }), use('type', { ref: ref(`"${L.tracking}"`), text: 'JD014600' })]; break;
     case 4: content = [{ type: 'text', text: L.filled }, use('click', { ref: ref(`"${L.save}"`) })]; break;
-    default: content = [{ type: 'text', text: L.done }];
+    // Evidence before "done": the saved banner must be on the page.
+    case 5: content = [use('verify', { text: L.saved })]; break;
+    default: {
+      const verdict = [...req.messages].reverse().flatMap((m) => m.content).find((b) => b.type === 'tool_result' && /verified/i.test(String(b.content)));
+      lastVerify = String(verdict?.content ?? '');
+      content = [{ type: 'text', text: lastVerify.startsWith('Verified') ? L.done : lastVerify }];
+    }
   }
   return {
     message: { role: 'assistant', content },
@@ -83,13 +90,61 @@ function readBody(req) {
   });
 }
 
+// A stand-in hand-off (internal/secretary/handoff.go, pairing.go): one at a
+// time; /demo/phone/* plays the phone.
+const DEMO_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFIAQAAAAAab1qeAAAAJHRFWHRTb2Z0d2FyZQBRUi1QTkcgaHR0cDovL3FyLnN3dGNoLmNvbS9nj329AAAGi0lEQVR4AWP4TywYVTmqclTlqMpRlcgqGf7///+fgYGBgYGB4f///wz//zP8Z/j/n4GB4T8Dw///DAwMDAwMDP////8/qpIYlQz/////z/D//////xn+MzAw/Gf4z8DAwMDA8J/hP8P//wz//////5/h/////0dVEqOS4f////8Z/jMwMPxn+P//P8N/BgaG/wz/Gf7//8/wn+E/w38GBob/DP////8/qpIYlQz/////z/CfgYHhP8P///8ZGBgYGBgY/jMw/P/P8J/hP8N/BgaG/wz/////P6qSGJUM/////8/wn4GB4T/Df4b/DP///2f4z8DAwPCfgYHh/3+G/wwMDP8Z/v///39UJTEqGf7///+f4f//////M/z/z8Dw/////wwM/xkYGP4zMDD8Z/j//////wz/////P6qSGJUM/////8/AwMDAwMDwn+E/w3+G/wz/Gf4z/Gf4z/Cf4T8DAwMDAwPD/////4+qJEYlw///////////////////Z2Bg+M/wn+E/A8N/BgYGBob/////////////////H1VJjEqG/////2f4z/Cf4T/D////Gf7/Z/j/n4HhP8N/hv8MDP///2f4/5/h//////+PqiRGJcP//////2f4/5/h////DP///2dgYPjPwMDw//9/hv8MDAz/////z8Dw/////6MqiVHJ8P////8M//8zMPxn+P//PwMDw3+G/wz//////5/hPwPDf4b//xkYGP7///9/VCUxKhn+////n+H/////Gf4zMDD8/8/AwMDAwMDwn4HhPwPDf4b/DP//MzD8/////6hKYlQy/P////////8Z/jMw/P/P8P8/w3+G/wz/Gf4zMPxnYGBg+P+f4f9/hv////8fVUmMSob//////8/w//////8ZGP7/////PwMDA8P//wwM////Z2Bg+P///3+G/////x9VSYxKhv////9n+M/wn4GB4f9/BgaG/wz/GRgYGP7/Z2D4/5/hPwMDAwMDw/////+PqiRGJcP////////PwPD/////DP8Z/jP8Z/jPwMDw/z8Dw38Ghv//////z/D//////0dVEqOS4f//////M/xnYPjPwPCfgeE/w38Ghv8M////Z/jPwMDA8P//////////////qEpiVDL8////P8N/BgaG//8ZGBgYGBj+///P8P//////Gf4zMDAw/P///z/D/////4+qJEYlw/////8z/P//n+E/w///////Z/jP8P8/w////xn+///PwMDw/z8DA8P/////j6okRiXD/////////5+B4f////8Z/jP8Z2BgYPj/n+E/AwPDf4b//xn+///P8P////+jKolRyfD/////DP8ZGP4zMDAwMDAwMDAw/P////9/Bob//xkYGP7/Z/jP8P//////R1USo5Lh/////////8/A8P8/w///DAwMDAwM/xn+/2dg+P+fgYHh////DAwM/////z+qkhiVDP/////P8J/h////DP8Z/jMw/P////////////////9/hv//GRgYGBj+////f1QlMSoZ/v////8/w38Ghv////9nYGBg+P+f4T8DAwMDw38Ghv8M/////8/A8P////+jKolRyfD/////DP//M/z/z/Cf4f9/Bob/DP8ZGP4z/GdgYGBgYGBg+P+fgeH/////R1USo5Lh/////////////////xn+/2dg+M/wn4Hh/////xkYGP7//8/A8J+B4f////9HVRKjkuH/////GRgYGBgYGP7///+f4f////8Z/jP8/8/wn4HhP8N/hv8M/xn+////f1QlMSoZ/v///5/h//////8z/P/P8J/hP8P///8ZGBgYGP7/Z/j//z8Dw/////////9/VCUxKhn+////n+E/AwPDf4b/DAz///////8/w3+G/wwM//8zMDAwMDD8/////////0dVEqOS4f////8Z/jMwMPxn+P+f4T8DAwMDAwMDw///////Z/j/n4HhP8N/hv////8fVUmMSob/////Z/jPwMDwn+E/w///DAz/GRgYGBj+/2dg+M/w//9/Bob//xn+////f1QlMSoZ/v///5/h//////8z/P/P8P///////zMwMDAwMPxnYPj/n4Hh/3+G//////8/qpIYlQz/////z8DAwMDAwPCfgeH/fwYGBob/DP///2dgYGBgYPj/n+E/A8P/////j6okRiXDf2LBqMpRlaMqR1WOqkRWCQDCTeb3AONO5AAAAABJRU5ErkJggg==';
+let handoff = null;
+
+// Canned translations for the e2e's spoken sentences.
+const DEMO_TRANSLATIONS = {
+  'Please ship order 1042 tomorrow morning': { 'zh-TW': '請在明天早上出貨訂單 1042', ja: '注文 1042 を明日の朝に発送してください', en: 'Please ship order 1042 tomorrow morning' },
+  '訂單 1042 請明天早上出貨': { en: 'Please ship order 1042 tomorrow morning', ja: '注文 1042 を明日の朝に発送してください', 'zh-TW': '訂單 1042 請明天早上出貨' },
+};
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE' };
   if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+  if (url.pathname === '/demo/last-verify') return res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }).end(lastVerify);
   if (url.pathname === '/secretary/v1/me') {
-    const me = { workspace: 'Personal', auto_mode: false, branding: true, user: 'demo@example.com', enabled: true, tasks: { used: 3, included: 30, extra: 0 } };
+    const me = { workspace: 'Personal', auto_mode: false, branding: true, user: 'demo@example.com', enabled: true, tasks: { used: 3, included: 30, extra: 0 }, model_mode: 'auto', model_modes: ['auto', 'economy', 'balanced'] };
     return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(me));
+  }
+  const json = (code, v) => res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(v));
+  if (url.pathname === '/secretary/v1/handoff' && req.method === 'POST') {
+    handoff = { id: 'hof_demo', commands: [], pairing: { state: 'open' }, state: null };
+    return json(201, { id: handoff.id, url: `http://localhost:${PORT}/secretary/remote/demo-phone-code`, qr: DEMO_QR, expires_at: new Date(Date.now() + 4 * 3600e3).toISOString() });
+  }
+  const ho = url.pathname.match(/^\/secretary\/v1\/handoff\/([^/]+)(\/pair|\/end)?$/);
+  if (ho && req.method === 'POST') {
+    if (!handoff || handoff.id !== ho[1]) return json(404, { error: 'This hand-off has ended.', code: 'secretary_handoff_ended' });
+    const body = JSON.parse((await readBody(req)) || '{}');
+    if (ho[2] === '/end' || (ho[2] === '/pair' && !body.allow)) {
+      handoff = null;
+      return res.writeHead(204, cors).end();
+    }
+    if (ho[2] === '/pair') {
+      handoff.pairing = { state: 'paired', phone: handoff.pairing.phone };
+      return json(200, { pairing: handoff.pairing });
+    }
+    handoff.state = body.state;
+    const after = body.after ?? 0;
+    return json(200, { commands: handoff.commands.filter((c) => c.seq > after), phone: handoff.pairing.state === 'paired', pairing: handoff.pairing });
+  }
+  if (url.pathname === '/demo/phone/claim') {
+    if (handoff) handoff.pairing = { state: 'waiting', phone: 'iPhone · Safari' };
+    return json(200, { ok: !!handoff });
+  }
+  if (url.pathname === '/demo/phone/state') return json(200, handoff ?? {});
+  if (url.pathname === '/demo/phone/command') {
+    if (handoff) handoff.commands.push({ seq: handoff.commands.length + 1, type: url.searchParams.get('type'), text: url.searchParams.get('text') ?? undefined, ref: url.searchParams.get('ref') ?? undefined });
+    return json(200, { ok: !!handoff });
+  }
+  if (url.pathname === '/secretary/v1/translate' && req.method === 'POST') {
+    // A stand-in for the server's translation (internal/secretary/translate.go).
+    const body = JSON.parse(await readBody(req));
+    const text = DEMO_TRANSLATIONS[body.text]?.[body.to] ?? body.text;
+    return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify({ text, from: body.from ?? '', to: body.to }));
   }
   if (url.pathname === '/secretary/v1/turn' && req.method === 'POST') {
     const body = JSON.parse(await readBody(req));

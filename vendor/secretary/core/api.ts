@@ -3,6 +3,7 @@
 
 import type { Transport, TurnRequest } from './runner';
 import type { PanelInfo, TurnResult } from './types';
+import type { DoorbellConfig } from './doorbell';
 
 export interface Auth {
   /** The workspace's public key (pk_...), from the script tag. */
@@ -17,12 +18,23 @@ export interface HandoffStart {
   url: string;
   qr: string;
   expires_at: string;
+  /** The code must be scanned by then. */
+  pair_by?: string;
+  /** Where the doorbell rings (doorbell.ts), when Realtime is set up. */
+  realtime?: DoorbellConfig;
+}
+
+/** The phone that scanned the code: none yet, waiting for approval, or approved. */
+export interface HandoffPairing {
+  state: 'open' | 'waiting' | 'paired';
+  /** "iPhone · Safari", from the phone's browser. */
+  phone?: string;
 }
 
 /** What the phone asks for. */
 export interface HandoffCommand {
   seq: number;
-  type: 'ask' | 'approve' | 'decline' | 'stop';
+  type: 'ask' | 'approve' | 'decline' | 'stop' | 'insert';
   text?: string;
   ref?: string;
 }
@@ -30,8 +42,10 @@ export interface HandoffCommand {
 /** The hand-off calls (a transport may leave them out: no hand-off then). */
 export interface HandoffTransport {
   startHandoff(): Promise<HandoffStart>;
-  syncHandoff(id: string, state: unknown, after: number): Promise<{ commands: HandoffCommand[]; phone: boolean }>;
+  syncHandoff(id: string, state: unknown, after: number): Promise<{ commands: HandoffCommand[]; phone: boolean; pairing?: HandoffPairing }>;
   endHandoff(id: string): Promise<void>;
+  /** Approves (or declines, which ends the hand-off) the phone that scanned. */
+  pairHandoff?(id: string, allow: boolean): Promise<void>;
 }
 
 export class SecretaryError extends Error {
@@ -96,11 +110,21 @@ export class HttpTransport implements Transport, HandoffTransport {
     return this.call('POST', '/turn', req, signal);
   }
 
-  startHandoff(): Promise<HandoffStart> {
-    return this.call('POST', '/handoff', undefined);
+  /** Translates a finished piece of speech or text (internal/secretary translate.go). */
+  translate(req: { text: string; to: string; from?: string }, signal?: AbortSignal): Promise<{ text: string; from: string; to: string }> {
+    return this.call('POST', '/translate', req, signal);
   }
 
-  syncHandoff(id: string, state: unknown, after: number): Promise<{ commands: HandoffCommand[]; phone: boolean }> {
+  startHandoff(): Promise<HandoffStart> {
+    // The phone that scans must be approved here before it sees anything.
+    return this.call('POST', '/handoff', { approve_phone: true });
+  }
+
+  async pairHandoff(id: string, allow: boolean): Promise<void> {
+    await this.call('POST', '/handoff/' + encodeURIComponent(id) + '/pair', { allow });
+  }
+
+  syncHandoff(id: string, state: unknown, after: number): Promise<{ commands: HandoffCommand[]; phone: boolean; pairing?: HandoffPairing }> {
     return this.call('POST', '/handoff/' + encodeURIComponent(id), { state, after });
   }
 

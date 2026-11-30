@@ -6,7 +6,7 @@ Copy for the developer dashboard. Chrome doesn't let extensions operate Web Stor
 
 **Name** (from the manifest): Hibi by Hibira
 
-**Summary** (from the manifest, 132 max): Hand repetitive web chores to Hibi. Turn it on one site at a time; every submit waits for your approval.
+**Summary** (from the manifest, 132 max): Hand repetitive web chores to Hibi. One quick setup, then it works on any site; every submit waits for your approval.
 
 **Category:** Productivity → Workflow & Planning
 
@@ -18,7 +18,7 @@ Copy for the developer dashboard. Chrome doesn't let extensions operate Web Stor
 `e2e/shots/store/<lang>/`, in this order:
 1. `4-done-light.png`: a chore done, with the approved submit
 2. `3-approval-light.png`: the approval card before a save
-3. `2-site-off-light.png`: turning Hibi on for one site
+3. `2-site-off-light.png`: allowing Hibi on websites (one time)
 4. `3-approval-dark.png`: dark mode
 5. `1-signin-light.png`: sign-in
 
@@ -33,7 +33,7 @@ Copy for the developer dashboard. Chrome doesn't let extensions operate Web Stor
 **Single purpose:**
 
 ```
-Hibi carries out web chores the user asks for in the side panel, on sites the user turns it on for: it reads the current page, clicks, types and selects options, and waits for the user's approval before any submit.
+Hibi carries out web chores the user asks for in the side panel, by typing or by voice: it reads the current page, clicks, types and selects options, and waits for the user's approval before any submit.
 ```
 
 **Permission justifications:**
@@ -42,18 +42,20 @@ Hibi carries out web chores the user asks for in the side panel, on sites the us
 |---|---|
 | sidePanel | Hibi's conversation and approval cards are shown in Chrome's side panel. |
 | activeTab | When the user clicks the toolbar button, presses the shortcut or picks "Use Hibi on this site", the panel learns which site the tab is on so it can offer to turn Hibi on there. |
-| scripting | Injects Hibi's page tools (read the page, click, type, select, scroll) into the active tab, only on sites the user turned on. |
-| storage | Keeps the user's sign-in session on this device. |
+| scripting | Injects Hibi's page tools (read the page, click, type, select, scroll) into the active tab, only on websites the user allowed and has not turned off. |
+| storage | Keeps the user's sign-in session, voice settings and the sites they turned Hibi off for on this device, and the current phone hand-off for the browser session. |
 | identity | Signs the user in to their Hibira account (Sign in with Hibira, OAuth with PKCE) with launchWebAuthFlow. |
 | contextMenus | Adds "Use Hibi on this site" to the page's right-click menu. |
-| Host permissions (optional) | Requested one origin at a time, only when the user presses "Turn on for <site>", so Hibi can work on that site. None are requested at install, and the user can turn any site off. |
+| Host permissions (optional) | None at install. The first time the user asks Hibi to work on a site, Chrome asks once for access to websites (https and http), so Hibi can read and act on the pages the user asks it to. The user can turn Hibi off for any site from the panel, and revoke access in Chrome's extension settings. Hibi acts only in the tab where the user gave it a task. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the server returns data only.)
 
 **Data usage** (tick these):
 - Personally identifiable information: the account email, for sign-in.
 - Website content: the text and form fields of the page Hibi is working on, sent when the user asks Hibi to do something there. Passwords, card numbers and one-time codes are never read.
-- User activity: the requests the user types, and which actions they approve, kept as the task log.
+- User activity: the requests the user types or says, and which actions they approve, kept as the task log.
+- Voice: the microphone is used only while the user holds or turns on the mic button. Speech is turned into text by Chrome's speech recognition (Chrome may use Google's speech service for this); Hibi receives text only and never records or uploads audio itself. In translation mode, each finished sentence is sent to Hibira to be translated, and the result is shown for the user to insert, copy or use. Translated text is never submitted to a website by itself.
+- Phone hand-off (optional): when the user shows the QR code and allows their phone, the conversation and the waiting approval are shown on that phone until either side ends it. The QR code holds a single-use link only, no credentials.
 
 **Certifications** (tick all three):
 - I do not sell or transfer user data to third parties, outside of the approved use cases.
@@ -72,7 +74,7 @@ Hibi carries out web chores the user asks for in the side panel, on sites the us
 
 ```
 1. Click the Hibi toolbar button to open the side panel, then "Sign in with Hibira" with the test account below.
-2. Open https://demos.hibira.io/examples/northwind/ (a demo shop admin), press "Turn on for demos.hibira.io" in the panel and allow it.
+2. Open https://demos.hibira.io/examples/northwind/ (a demo shop admin). The first time, Chrome asks once for access to websites; allow it.
 3. Type: Mark order #1042 shipped with DHL, tracking JD014600.
 4. Hibi opens the order, fills in the carrier and tracking number, and shows an approval card. Press Approve to save.
 
@@ -81,4 +83,4 @@ Test account: (Danny types the reviewer account's email and password in the dash
 
 ## Update notes for review
 
-This update handles interrupted replies from an authorized page. If Chrome loses contact during an action, Hibi can inspect the page and requires a new user request before it sends another click, edit or navigation. This update requests zero additional Chrome permissions or host permissions. The existing permission justifications above apply.
+This update adds voice input (push-to-talk or continuous, with dictation and translation modes), an optional hand-off to the user's phone by QR code, and new page tools. Chrome now asks once for access to websites instead of once per site; the user can still turn Hibi off for any site from the panel. The microphone is requested from an extension page only when the user presses the mic button; no new manifest permissions are added. Speech is recognized by Chrome and only text reaches Hibi. Submits still need the user's approval, and translated or dictated text is never submitted by itself.

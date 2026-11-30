@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "繰り返しのウェブ作業を Hibi に。サイトごとにオンにでき、送信の前には必ずあなたの承認を待ちます。"
+    "message": "繰り返しのウェブ作業を Hibi に。最初に一度許可すればどのサイトでも使え、送信の前には必ずあなたの承認を待ちます。"
   },
   "actionTitle": {
     "message": "Hibi を開く"
@@ -30,7 +30,7 @@
     "message": "このタブでウェブサイトを開くと、ここで Hibi を使えます。"
   },
   "siteOffIntro": {
-    "message": "$1 では Hibi はオフです。オンにすると Hibi がこのサイトを読み取り操作できます。いつでもオフにできます。"
+    "message": "$1 では Hibi をオフにしています。オンに戻すと、Hibi がこのサイトを読み取って操作できます。"
   },
   "turnOn": {
     "message": "$1 でオンにする"
@@ -109,5 +109,197 @@
   },
   "forgetFolder": {
     "message": "このフォルダを使わない"
+  },
+  "modelMode": {
+    "message": "モデル"
+  },
+  "modeAuto": {
+    "message": "自動"
+  },
+  "modeEconomy": {
+    "message": "エコノミー"
+  },
+  "modeBalanced": {
+    "message": "バランス"
+  },
+  "modePerformance": {
+    "message": "パフォーマンス"
+  },
+  "modeAutoTip": {
+    "message": "手順ごとに Hibi がモデルを選びます"
+  },
+  "modeEconomyTip": {
+    "message": "最も低コスト。シンプルなページ向け"
+  },
+  "modeBalancedTip": {
+    "message": "すべての手順で強めのモデルを使います"
+  },
+  "modePerformanceTip": {
+    "message": "最も強いモデルを優先します"
+  },
+  "waitingApproval": {
+    "message": "承認を待っています…"
+  },
+  "actHover": {
+    "message": "$1 にマウスを重ねています"
+  },
+  "actKey": {
+    "message": "$1 キーを押しています"
+  },
+  "actWait": {
+    "message": "ページを待っています"
+  },
+  "actVerify": {
+    "message": "結果を確認しています"
+  },
+  "actTabs": {
+    "message": "タブを操作しています"
+  },
+  "sumCloseTab": {
+    "message": "タブ「$1」を閉じる"
+  },
+  "allSitesIntro": {
+    "message": "$1 をはじめ、Web サイトで Hibi が作業できるようにします。Chrome の確認は一度だけで、すべてのサイトが対象です。送信の前には必ず確認し、ログインページには触れません。サイトごとにオフにできます。"
+  },
+  "allowSites": {
+    "message": "Web サイトで Hibi を許可"
+  },
+  "voiceStart": {
+    "message": "Hibi に話しかける（長押しで話す、クリックで開始）"
+  },
+  "voiceStop": {
+    "message": "止めて、話した内容を残す"
+  },
+  "voiceCancel": {
+    "message": "キャンセル"
+  },
+  "voiceClose": {
+    "message": "音声を閉じる"
+  },
+  "voiceModeLabel": {
+    "message": "話した言葉の使い道"
+  },
+  "voiceCommand": {
+    "message": "指示"
+  },
+  "voiceCommandTip": {
+    "message": "話した内容を Hibi が実行します"
+  },
+  "voiceDictation": {
+    "message": "音声入力"
+  },
+  "voiceDictationTip": {
+    "message": "「挿入」を押すまでここに残し、ページの入力欄に入れます"
+  },
+  "voiceTranslation": {
+    "message": "翻訳"
+  },
+  "voiceTranslationTip": {
+    "message": "一文話し終えるごとに翻訳します"
+  },
+  "voiceLang": {
+    "message": "話す言語"
+  },
+  "voiceTo": {
+    "message": "翻訳先"
+  },
+  "voiceKeepListening": {
+    "message": "間が空いても聞き続ける"
+  },
+  "voiceListening": {
+    "message": "聞いています…"
+  },
+  "voiceDenied": {
+    "message": "Hibi はまだマイクを使えません。"
+  },
+  "voiceAllowMic": {
+    "message": "マイクを許可"
+  },
+  "voiceUnsupported": {
+    "message": "このブラウザでは音声入力を使えません。"
+  },
+  "voiceNetwork": {
+    "message": "音声認識の接続が切れました。もう一度お試しください。"
+  },
+  "voiceError": {
+    "message": "聞き取りが止まりました。もう一度お試しください。"
+  },
+  "voiceNothing": {
+    "message": "聞き取れませんでした。もう一度お試しください。"
+  },
+  "dictInsert": {
+    "message": "ページの入力欄に挿入"
+  },
+  "dictCopy": {
+    "message": "コピー"
+  },
+  "dictUse": {
+    "message": "Hibi へのメッセージにする"
+  },
+  "dictDiscard": {
+    "message": "破棄"
+  },
+  "dictCopied": {
+    "message": "コピーしました"
+  },
+  "dictInserted": {
+    "message": "挿入しました。何も送信していません。"
+  },
+  "dictNoField": {
+    "message": "先にページの入力欄をクリックしてから「挿入」を押してください。"
+  },
+  "dictPrivate": {
+    "message": "Hibi はパスワード、カード番号、確認コードの欄には入力しません。"
+  },
+  "dictSignin": {
+    "message": "ログインページはご自身で操作してください。Hibi は入力しません。"
+  },
+  "dictSiteOff": {
+    "message": "このサイトでは Hibi がオフです。"
+  },
+  "translateFailed": {
+    "message": "この部分は翻訳できませんでした。"
+  },
+  "micTitle": {
+    "message": "Hibi にマイクの使用を許可"
+  },
+  "micIntro": {
+    "message": "Chrome の確認は一度だけです。Hibi が聞くのは、パネルのマイクボタンがオンのときだけです。"
+  },
+  "micAllow": {
+    "message": "マイクを許可"
+  },
+  "micDone": {
+    "message": "完了しました。このタブを閉じて、パネルで Hibi に話しかけてください。"
+  },
+  "micBlocked": {
+    "message": "マイクがブロックされています。Chrome のサイト設定で Hibi に許可してから、もう一度お試しください。"
+  },
+  "phoneStart": {
+    "message": "スマホで続ける"
+  },
+  "phoneScanTitle": {
+    "message": "スマホのカメラでスキャン"
+  },
+  "phoneScanHint": {
+    "message": "スマホで Hibi の進み具合を見て、承認できます。作業はこのパソコンで続くので、パネルは開いたままにしてください。このコードは 1 回だけ、10 分間有効です。"
+  },
+  "phoneWaiting": {
+    "message": "$1 が接続を求めています。ご自身のスマホの場合だけ許可してください。"
+  },
+  "phoneAllow": {
+    "message": "許可"
+  },
+  "phoneDecline": {
+    "message": "拒否"
+  },
+  "phoneOn": {
+    "message": "スマホと接続中"
+  },
+  "phoneOnNamed": {
+    "message": "$1 と接続中"
+  },
+  "phoneEnd": {
+    "message": "スマホとの接続を切る"
   }
 }

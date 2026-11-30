@@ -24,8 +24,17 @@ export interface PanelOptions {
   /** Where to mount; default a fixed launcher in the page's corner. */
   mount?: HTMLElement;
   position?: 'right' | 'left';
+  /** Colors: follow the visitor's system (default), or always light or dark. */
+  theme?: Theme;
+  /** The button: a round face (default), a face with "Ask Hibi", or none (the site opens it). */
+  launcher?: Launcher;
+  /** Distance from the page's edge and bottom, in pixels (default 20, 20). */
+  offset?: { x: number; y: number };
   nonce?: string;
 }
+
+export type Theme = 'auto' | 'light' | 'dark';
+export type Launcher = 'bubble' | 'pill' | 'none';
 
 export interface PanelEvents {
   ask: (text: string) => void;
@@ -37,6 +46,8 @@ export interface PanelEvents {
   open: (open: boolean) => void;
   /** Start (true) or end (false) a hand-off to a phone. */
   handoff?: (on: boolean) => void;
+  /** Allow (true) or decline (false) the phone that scanned the code. */
+  pair?: (allow: boolean) => void;
   /** Hand the person to the team on Live Chat. */
   person?: () => void;
 }
@@ -57,6 +68,8 @@ export interface PanelSnapshot {
   busy: boolean;
   items: LogItem[];
   pending: { id: string; text: string; fields: string[] } | null;
+  /** What the computer can do for the phone beyond the basics ('insert': type dictation into the chosen field). */
+  caps?: string[];
 }
 
 const ICON = {
@@ -78,14 +91,28 @@ const CSS = `[hidden]{display:none!important}
 
 :host{all:initial}
 *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans",sans-serif}
-.root{--c:#d6332a;--bg:#fff;--fg:#1c1c1f;--mut:#6b6b74;--line:#e7e7ea;--soft:#f5f5f7;--bub:#f1f1f4;color:var(--fg);font-size:14px;line-height:1.45}
-@media (prefers-color-scheme:dark){.root{--bg:#18181b;--fg:#ececf0;--mut:#a0a0aa;--line:#2e2e33;--soft:#222226;--bub:#26262b}}
-.launch{position:fixed;bottom:20px;z-index:2147483600;width:56px;height:56px;border-radius:50%;border:0;background:var(--c);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:transform .15s}
+.root{--c:#d6332a;--x:20px;--y:20px;--bg:#fff;--fg:#1c1c1f;--mut:#6b6b74;--line:#e7e7ea;--soft:#f5f5f7;--bub:#f1f1f4;color:var(--fg);font-size:14px;line-height:1.45}
+@media (prefers-color-scheme:dark){.root:not(.light){--bg:#18181b;--fg:#ececf0;--mut:#a0a0aa;--line:#2e2e33;--soft:#222226;--bub:#26262b}}
+.root.dark{--bg:#18181b;--fg:#ececf0;--mut:#a0a0aa;--line:#2e2e33;--soft:#222226;--bub:#26262b}
+.launch{position:fixed;bottom:calc(var(--y) + env(safe-area-inset-bottom,0px));z-index:2147483600;width:56px;height:56px;border-radius:50%;border:0;background:var(--c);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:transform .15s}
 .launch:hover{transform:scale(1.06)}.launch:focus-visible{outline:3px solid color-mix(in srgb,var(--c) 45%,#fff);outline-offset:3px}
-.panel{position:fixed;bottom:88px;z-index:2147483601;width:min(400px,calc(100vw - 24px));height:min(620px,calc(100vh - 120px));background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.panel{position:fixed;bottom:calc(var(--y) + 68px + env(safe-area-inset-bottom,0px));z-index:2147483601;width:min(400px,calc(100vw - 24px));height:min(620px,calc(100vh - var(--y) - 100px));background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
 .embedded .panel{position:static;width:100%;height:100%;border-radius:0;box-shadow:none;border:0}
 .panel[hidden],.launch[hidden]{display:none}
-.right{right:20px}.left{left:20px}
+.right{right:var(--x)}.left{left:var(--x)}
+.launch.pill{width:auto;height:48px;border-radius:24px;padding:0 18px 0 5px;display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:650;white-space:nowrap}
+.launch.pill .pf{width:38px;height:38px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.18)}.launch.pill .pf .face{width:100%;height:100%;object-fit:cover;display:block}
+.launch.pill.new::after{top:-2px;right:-2px}
+.pill~.panel{bottom:calc(var(--y) + 60px + env(safe-area-inset-bottom,0px))}
+.nolaunch .panel{bottom:calc(var(--y) + env(safe-area-inset-bottom,0px))}
+@media (max-width:560px){
+.root:not(.embedded) .panel{inset:0;width:100%;height:100%;height:100dvh;max-height:none;border-radius:0;border:0;box-shadow:none}
+.root:not(.embedded) header{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+.root:not(.embedded) form{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.launch.pill{height:44px;font-size:14px}.launch.pill .pf{width:34px;height:34px}
+textarea{font-size:16px}
+.ib[data-tip]:hover::after{display:none}
+}
 header{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--line)}
 .title{flex:1;font-weight:650;font-size:15px;display:flex;align-items:center;gap:8px;min-width:0}
 .launch.has-face{background:var(--bg);padding:0;overflow:hidden;border:3px solid var(--c)}.launch .face,.dot .face{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.title .dot.has-face{background:var(--soft);width:30px;height:30px;overflow:hidden}
@@ -139,8 +166,30 @@ const STEP_KEY: Record<string, StringKey> = {
   go_back: 'stepBack',
   point: 'stepPoint',
   look: 'stepLook',
+  clear: 'stepClear',
+  hover: 'stepHover',
+  double_click: 'stepDouble',
+  press_key: 'stepKey',
+  wait: 'stepWait',
+  go_forward: 'stepForward',
+  reload: 'stepReload',
+  extract: 'stepExtract',
+  verify: 'stepVerify',
   talk_to_person: 'stepPerson',
 };
+
+/** "24,96" or "24" as {x, y} pixels; anything else is ignored. */
+export function parseOffset(v?: string): { x: number; y: number } | undefined {
+  if (!v) return undefined;
+  const n = v.split(/[\s,]+/).filter(Boolean).map(Number);
+  if (!n.length || n.length > 2 || n.some((x) => !Number.isFinite(x))) return undefined;
+  return { x: n[0], y: n[1] ?? n[0] };
+}
+
+/** A pixel offset kept on the screen (0 to 400). */
+export function clampPx(n: number): string {
+  return Math.round(Math.min(400, Math.max(0, Number.isFinite(n) ? n : 20))) + 'px';
+}
 
 /** Escapes text and turns **bold**, `code` and "- " lists into HTML. */
 export function miniMarkdown(s: string): string {
@@ -183,6 +232,8 @@ export class Panel {
   private auto = false;
   private steps = new Map<string, HTMLDivElement>();
   private typing?: HTMLDivElement;
+  /** What had focus when the site's own button opened the panel. */
+  private opener?: HTMLElement | null;
 
   constructor(private o: PanelOptions, private ev: PanelEvents) {
     this.host = document.createElement('div');
@@ -202,11 +253,16 @@ export class Panel {
     if (this.o.nonce) st.nonce = this.o.nonce;
     st.textContent = CSS;
     this.wrap = document.createElement('div');
-    this.wrap.className = 'root' + (this.o.mount ? ' embedded' : '');
+    const launcher = this.o.launcher ?? 'bubble';
+    this.wrap.className = 'root' + (this.o.mount ? ' embedded' : '') + (this.o.theme === 'light' || this.o.theme === 'dark' ? ' ' + this.o.theme : '') + (launcher === 'none' ? ' nolaunch' : '');
     this.wrap.style.setProperty('--c', this.o.color);
+    if (this.o.offset) {
+      this.wrap.style.setProperty('--x', clampPx(this.o.offset.x));
+      this.wrap.style.setProperty('--y', clampPx(this.o.offset.y));
+    }
     const side = this.o.position === 'left' ? 'left' : 'right';
     this.wrap.innerHTML = `
-      <button class="launch ${side}" part="launcher" aria-label=""></button>
+      <button class="launch ${side}${launcher === 'pill' ? ' pill' : ''}" part="launcher" aria-label=""${launcher === 'none' ? ' hidden' : ''}></button>
       <div class="panel ${side}" role="dialog" aria-modal="false" hidden>
         <header>
           <div class="title"><span class="dot">${svg('spark', 15)}</span><span class="nm"></span></div>
@@ -231,6 +287,8 @@ export class Panel {
     this.go = $('.go');
     this.autobar = $('.autobar');
     this.launch.innerHTML = svg('spark', 26);
+    const pill = launcher === 'pill';
+    if (pill) this.launch.innerHTML = `<span class="pf">${svg('spark', 20)}</span><span class="pl"></span>`;
     if (this.o.avatar) {
       const img = (cls: string) => {
         const i = document.createElement('img');
@@ -240,13 +298,17 @@ export class Panel {
         i.decoding = 'async';
         return i;
       };
-      this.launch.replaceChildren(img('face'));
-      this.launch.classList.add('has-face');
+      if (pill) $('.pf').replaceChildren(img('face'));
+      else {
+        this.launch.replaceChildren(img('face'));
+        this.launch.classList.add('has-face');
+      }
       $('.title .dot').replaceChildren(img('face'));
       $('.title .dot').classList.add('has-face');
     }
     this.launch.setAttribute('aria-label', this.tr('open'));
     this.launch.title = this.tr('open');
+    if (pill) ($('.pl') as HTMLElement).textContent = this.tr('open');
     ($('.nm') as HTMLElement).textContent = this.o.name;
     const tip = (b: HTMLElement, k: StringKey, icon: keyof typeof ICON) => {
       b.innerHTML = svg(icon);
@@ -330,13 +392,15 @@ export class Panel {
 
   setOpen(open: boolean) {
     if (this.o.mount) return;
+    if (open && this.panel.hidden) this.opener = document.activeElement as HTMLElement | null;
     this.panel.hidden = !open;
-    this.launch.hidden = open;
+    this.launch.hidden = open || this.o.launcher === 'none';
     if (open) {
       if (!this.log.children.length) this.note(this.tr('hello', { name: this.o.name }), 'ai');
       this.log.scrollTop = this.log.scrollHeight;
       setTimeout(() => this.input.focus(), 50);
-    } else this.launch.focus();
+    } else if (this.o.launcher !== 'none') this.launch.focus();
+    else this.opener?.focus();
     this.ev.open(open);
   }
 
@@ -435,7 +499,7 @@ export class Panel {
     }
     el.className = 'step ' + s.state;
     const k = STEP_KEY[s.tool];
-    let label = k ? this.tr(k, { q: String(s.input.query ?? '') }) : this.tr('stepTool', { tool: s.tool });
+    let label = k ? this.tr(k, { q: String(s.input.query ?? s.input.key ?? '') }) : this.tr('stepTool', { tool: s.tool });
     if (s.state === 'declined') label += ' · ' + this.tr('declined');
     if (s.state === 'refused') label += ' · ' + this.tr('refused');
     if (s.state === 'failed') label += ' · ' + this.tr('failed');
@@ -512,7 +576,7 @@ export class Panel {
       else if (el.classList.contains('note')) items.push({ k: 'note', text });
     }
     const p = this.pending;
-    return { name: this.o.name, avatar: this.o.avatar, lang: this.o.lang, busy: this.busy, items: items.slice(-60), pending: p && { id: p.id, text: p.text, fields: p.fields } };
+    return { name: this.o.name, avatar: this.o.avatar, lang: this.o.lang, busy: this.busy, items: items.slice(-60), pending: p && { id: p.id, text: p.text, fields: p.fields }, caps: ['insert'] };
   }
 
   /** Hides the launcher while another chat on the page is open over it. */
@@ -557,13 +621,23 @@ export class Panel {
   }
 
   /** Shows the QR code for the phone (or takes it away with null). */
-  showHandoff(h: { qr: string; url: string } | null, phone = false) {
+  showHandoff(h: { qr: string; url: string } | null, phone = false, waiting = '') {
     this.log.querySelector('.handoff')?.remove();
     this.phoneBtn?.classList.toggle('on', !!h);
     if (!h) return;
     const card = document.createElement('div');
     card.className = 'handoff';
-    if (phone) {
+    if (waiting) {
+      // A phone scanned the code: it sees nothing until it is allowed here.
+      card.innerHTML = '<b></b><div class="row" style="align-self:stretch"><button type="button" class="btn no"></button><button type="button" class="btn pri yes"></button></div><button type="button" class="lnk"></button>';
+      (card.querySelector('b') as HTMLElement).textContent = this.tr('phoneWaiting', { phone: waiting });
+      const yes = card.querySelector('.yes') as HTMLButtonElement;
+      const no = card.querySelector('.no') as HTMLButtonElement;
+      yes.textContent = this.tr('phoneAllow');
+      no.textContent = this.tr('phoneDecline');
+      yes.onclick = () => this.ev.pair?.(true);
+      no.onclick = () => this.ev.pair?.(false);
+    } else if (phone) {
       card.innerHTML = '<span class="hb-on"></span><span></span><button type="button" class="lnk"></button>';
       (card.children[1] as HTMLElement).textContent = this.tr('phoneOn');
     } else {
@@ -585,6 +659,8 @@ export class Panel {
     (this.wrap.querySelector('.nm') as HTMLElement).textContent = name;
     this.launch.setAttribute('aria-label', this.tr('open'));
     this.launch.title = this.tr('open');
+    const pl = this.launch.querySelector('.pl');
+    if (pl) pl.textContent = this.tr('open');
   }
 
   clear() {

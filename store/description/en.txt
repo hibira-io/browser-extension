@@ -2,8 +2,8 @@ Hibi takes the repetitive part of web work off your hands: filling the same form
 
 Open Hibi in the side panel, say what you need in your own words, and watch it happen in your own tab.
 
-ONE SITE AT A TIME
-Hibi asks for no website access when you install it. You turn it on for a site from the panel, and Chrome grants that site only. Turn it off whenever you like.
+ONE QUICK SETUP, THEN EVERY SITE
+Hibi asks for no website access when you install it. The first time you use it on a site, Chrome asks once to let Hibi work on websites, and then there is nothing to set up per site. Want Hibi to stay away from a site? Turn it off for that site from the panel.
 
 YOU APPROVE EVERY SUBMIT
 Hibi reads the page, clicks, types and picks options for you. Before anything is saved, sent, paid for or deleted, it fills in the form and stops, showing you what will be submitted. Nothing is submitted until you press Approve.
@@ -17,7 +17,7 @@ Every Hibira account gets 50 free tasks each month. One task is one request.
 HOW TO START
 1. Click the Hibi button in the toolbar (or press Alt+Shift+H).
 2. Sign in with your Hibira account.
-3. Turn Hibi on for the site you're on, and tell it what to do.
+3. Allow Hibi on websites when Chrome asks (only the first time), and tell it what to do.
 
 Questions: support@hibira.io
 

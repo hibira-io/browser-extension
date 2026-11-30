@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "把重複的網頁雜事交給 Hibi。一次只在你開啟的網站上運作，每次送出都等你同意。"
+    "message": "把重複的網頁雜事交給 Hibi。允許一次就能在各個網站使用，每次送出都等你同意。"
   },
   "actionTitle": {
     "message": "開啟 Hibi"
@@ -30,7 +30,7 @@
     "message": "在這個分頁打開一個網站，就能在這裡使用 Hibi。"
   },
   "siteOffIntro": {
-    "message": "Hibi 在 $1 尚未開啟。開啟後 Hibi 才能讀取並操作這個網站，隨時可以關閉。"
+    "message": "你已在 $1 關閉 Hibi。重新開啟後，Hibi 才能讀取並操作這個網站。"
   },
   "turnOn": {
     "message": "在 $1 開啟"
@@ -109,5 +109,197 @@
   },
   "forgetFolder": {
     "message": "不再使用這個資料夾"
+  },
+  "modelMode": {
+    "message": "模型"
+  },
+  "modeAuto": {
+    "message": "自動"
+  },
+  "modeEconomy": {
+    "message": "省錢"
+  },
+  "modeBalanced": {
+    "message": "平衡"
+  },
+  "modePerformance": {
+    "message": "效能"
+  },
+  "modeAutoTip": {
+    "message": "Hibi 會依每個步驟挑選模型"
+  },
+  "modeEconomyTip": {
+    "message": "最省錢，適合簡單的頁面"
+  },
+  "modeBalancedTip": {
+    "message": "每個步驟都用比較強的模型"
+  },
+  "modePerformanceTip": {
+    "message": "優先用最強的模型"
+  },
+  "waitingApproval": {
+    "message": "等你同意…"
+  },
+  "actHover": {
+    "message": "把滑鼠移到 $1"
+  },
+  "actKey": {
+    "message": "按下 $1"
+  },
+  "actWait": {
+    "message": "等頁面載入"
+  },
+  "actVerify": {
+    "message": "確認結果"
+  },
+  "actTabs": {
+    "message": "切換分頁"
+  },
+  "sumCloseTab": {
+    "message": "關閉分頁「$1」"
+  },
+  "allSitesIntro": {
+    "message": "讓 Hibi 在網站上幫你做事，從 $1 開始。Chrome 只會問一次，之後所有網站都能用。送出任何東西前 Hibi 還是會先問你，也不會碰登入頁。任何網站都可以單獨關掉。"
+  },
+  "allowSites": {
+    "message": "允許 Hibi 使用網站"
+  },
+  "voiceStart": {
+    "message": "跟 Hibi 說話（按住說話，或點一下開始）"
+  },
+  "voiceStop": {
+    "message": "停止並保留剛剛說的"
+  },
+  "voiceCancel": {
+    "message": "取消"
+  },
+  "voiceClose": {
+    "message": "關閉語音"
+  },
+  "voiceModeLabel": {
+    "message": "說的話要拿來做什麼"
+  },
+  "voiceCommand": {
+    "message": "指令"
+  },
+  "voiceCommandTip": {
+    "message": "照你說的去做"
+  },
+  "voiceDictation": {
+    "message": "聽寫"
+  },
+  "voiceDictationTip": {
+    "message": "先放在這裡，等你按「插入」才填進網頁欄位"
+  },
+  "voiceTranslation": {
+    "message": "翻譯"
+  },
+  "voiceTranslationTip": {
+    "message": "每說完一句就翻譯"
+  },
+  "voiceLang": {
+    "message": "說話語言"
+  },
+  "voiceTo": {
+    "message": "翻成"
+  },
+  "voiceKeepListening": {
+    "message": "停頓時也繼續聽"
+  },
+  "voiceListening": {
+    "message": "正在聽…"
+  },
+  "voiceDenied": {
+    "message": "Hibi 還不能使用麥克風。"
+  },
+  "voiceAllowMic": {
+    "message": "允許使用麥克風"
+  },
+  "voiceUnsupported": {
+    "message": "這個瀏覽器不支援語音輸入。"
+  },
+  "voiceNetwork": {
+    "message": "語音辨識連線中斷了，再試一次。"
+  },
+  "voiceError": {
+    "message": "已停止收音，再試一次。"
+  },
+  "voiceNothing": {
+    "message": "沒有聽到聲音，再試一次。"
+  },
+  "dictInsert": {
+    "message": "插入網頁欄位"
+  },
+  "dictCopy": {
+    "message": "複製"
+  },
+  "dictUse": {
+    "message": "當成訊息傳給 Hibi"
+  },
+  "dictDiscard": {
+    "message": "捨棄"
+  },
+  "dictCopied": {
+    "message": "已複製"
+  },
+  "dictInserted": {
+    "message": "已插入，沒有送出任何東西。"
+  },
+  "dictNoField": {
+    "message": "先點一下網頁上的欄位，再按「插入」。"
+  },
+  "dictPrivate": {
+    "message": "Hibi 不會在密碼、信用卡或驗證碼欄位打字。"
+  },
+  "dictSignin": {
+    "message": "登入頁面要你自己來，Hibi 不會在那裡打字。"
+  },
+  "dictSiteOff": {
+    "message": "這個網站的 Hibi 已關閉。"
+  },
+  "translateFailed": {
+    "message": "這段沒辦法翻譯。"
+  },
+  "micTitle": {
+    "message": "讓 Hibi 使用麥克風"
+  },
+  "micIntro": {
+    "message": "Chrome 只會問一次。只有側邊欄的麥克風按鈕開著時，Hibi 才會聽。"
+  },
+  "micAllow": {
+    "message": "允許使用麥克風"
+  },
+  "micDone": {
+    "message": "好了！關掉這個分頁，回到側邊欄跟 Hibi 說話吧。"
+  },
+  "micBlocked": {
+    "message": "麥克風被封鎖了。請到 Chrome 的網站設定允許 Hibi 使用，再試一次。"
+  },
+  "phoneStart": {
+    "message": "用手機繼續"
+  },
+  "phoneScanTitle": {
+    "message": "用手機相機掃描"
+  },
+  "phoneScanHint": {
+    "message": "在手機上看 Hibi 的進度、按同意。工作還是在這台電腦上跑，所以側邊欄請保持開著。這個 QR 碼只能用一次，10 分鐘內有效。"
+  },
+  "phoneWaiting": {
+    "message": "$1 想連線。只有是你自己的手機才允許。"
+  },
+  "phoneAllow": {
+    "message": "允許"
+  },
+  "phoneDecline": {
+    "message": "拒絕"
+  },
+  "phoneOn": {
+    "message": "手機已連線"
+  },
+  "phoneOnNamed": {
+    "message": "$1 已連線"
+  },
+  "phoneEnd": {
+    "message": "中斷手機連線"
   }
 }

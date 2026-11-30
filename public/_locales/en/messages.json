@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "Hand repetitive web chores to Hibi. Turn it on one site at a time; every submit waits for your approval."
+    "message": "Hand repetitive web chores to Hibi. One quick setup, then it works on any site; every submit waits for your approval."
   },
   "actionTitle": {
     "message": "Open Hibi"
@@ -30,7 +30,7 @@
     "message": "Open a website in this tab to use Hibi here."
   },
   "siteOffIntro": {
-    "message": "Hibi is off for $1. Turn it on to let Hibi read and work on this site. You can turn it off any time."
+    "message": "You turned Hibi off for $1. Turn it back on to let Hibi read and work on this site."
   },
   "turnOn": {
     "message": "Turn on for $1"
@@ -109,5 +109,197 @@
   },
   "forgetFolder": {
     "message": "Stop using this folder"
+  },
+  "modelMode": {
+    "message": "Model"
+  },
+  "modeAuto": {
+    "message": "Auto"
+  },
+  "modeEconomy": {
+    "message": "Economy"
+  },
+  "modeBalanced": {
+    "message": "Balanced"
+  },
+  "modePerformance": {
+    "message": "Performance"
+  },
+  "modeAutoTip": {
+    "message": "Hibi picks a model for each step"
+  },
+  "modeEconomyTip": {
+    "message": "Lowest cost; best for simple pages"
+  },
+  "modeBalancedTip": {
+    "message": "A stronger model for every step"
+  },
+  "modePerformanceTip": {
+    "message": "The strongest model first"
+  },
+  "waitingApproval": {
+    "message": "Waiting for your approval…"
+  },
+  "actHover": {
+    "message": "Pointing at $1"
+  },
+  "actKey": {
+    "message": "Pressing $1"
+  },
+  "actWait": {
+    "message": "Waiting for the page"
+  },
+  "actVerify": {
+    "message": "Checking the result"
+  },
+  "actTabs": {
+    "message": "Working with tabs"
+  },
+  "sumCloseTab": {
+    "message": "Close the tab “$1”"
+  },
+  "allSitesIntro": {
+    "message": "Let Hibi work on websites, starting with $1. Chrome asks once, for all websites. Hibi still asks before anything is submitted and never touches sign-in pages. You can turn it off for any site."
+  },
+  "allowSites": {
+    "message": "Allow Hibi on websites"
+  },
+  "voiceStart": {
+    "message": "Talk to Hibi (hold to talk, or click to start)"
+  },
+  "voiceStop": {
+    "message": "Stop and keep what you said"
+  },
+  "voiceCancel": {
+    "message": "Cancel"
+  },
+  "voiceClose": {
+    "message": "Close voice"
+  },
+  "voiceModeLabel": {
+    "message": "What your words are for"
+  },
+  "voiceCommand": {
+    "message": "Command"
+  },
+  "voiceCommandTip": {
+    "message": "Hibi does what you say"
+  },
+  "voiceDictation": {
+    "message": "Dictation"
+  },
+  "voiceDictationTip": {
+    "message": "Your words wait here until you insert them into a page field"
+  },
+  "voiceTranslation": {
+    "message": "Translate"
+  },
+  "voiceTranslationTip": {
+    "message": "Each sentence is translated as you finish it"
+  },
+  "voiceLang": {
+    "message": "Speech language"
+  },
+  "voiceTo": {
+    "message": "Translate into"
+  },
+  "voiceKeepListening": {
+    "message": "Keep listening across pauses"
+  },
+  "voiceListening": {
+    "message": "Listening…"
+  },
+  "voiceDenied": {
+    "message": "Hibi can't use the microphone yet."
+  },
+  "voiceAllowMic": {
+    "message": "Allow microphone"
+  },
+  "voiceUnsupported": {
+    "message": "Speech input isn't available in this browser."
+  },
+  "voiceNetwork": {
+    "message": "Speech recognition lost its connection. Try again."
+  },
+  "voiceError": {
+    "message": "Listening stopped. Try again."
+  },
+  "voiceNothing": {
+    "message": "Didn't catch anything. Try again."
+  },
+  "dictInsert": {
+    "message": "Insert into the page field"
+  },
+  "dictCopy": {
+    "message": "Copy"
+  },
+  "dictUse": {
+    "message": "Use as a message to Hibi"
+  },
+  "dictDiscard": {
+    "message": "Discard"
+  },
+  "dictCopied": {
+    "message": "Copied"
+  },
+  "dictInserted": {
+    "message": "Inserted. Nothing was submitted."
+  },
+  "dictNoField": {
+    "message": "Click the field on the page first, then press Insert."
+  },
+  "dictPrivate": {
+    "message": "Hibi doesn't type into password, card or code fields."
+  },
+  "dictSignin": {
+    "message": "Sign-in pages are yours. Hibi doesn't type there."
+  },
+  "dictSiteOff": {
+    "message": "Hibi is off for this site."
+  },
+  "translateFailed": {
+    "message": "This part couldn't be translated."
+  },
+  "micTitle": {
+    "message": "Let Hibi use your microphone"
+  },
+  "micIntro": {
+    "message": "Chrome asks once. Hibi listens only while the mic button in the panel is on."
+  },
+  "micAllow": {
+    "message": "Allow microphone"
+  },
+  "micDone": {
+    "message": "Done. Close this tab and talk to Hibi in the panel."
+  },
+  "micBlocked": {
+    "message": "The microphone is blocked. Allow it for Hibi in Chrome's site settings, then try again."
+  },
+  "phoneStart": {
+    "message": "Continue on your phone"
+  },
+  "phoneScanTitle": {
+    "message": "Scan with your phone's camera"
+  },
+  "phoneScanHint": {
+    "message": "Follow Hibi and approve from your phone. The work keeps running here, so keep this panel open. The code works once, for 10 minutes."
+  },
+  "phoneWaiting": {
+    "message": "$1 wants to connect. Allow it only if it's your phone."
+  },
+  "phoneAllow": {
+    "message": "Allow"
+  },
+  "phoneDecline": {
+    "message": "Decline"
+  },
+  "phoneOn": {
+    "message": "Your phone is connected"
+  },
+  "phoneOnNamed": {
+    "message": "$1 is connected"
+  },
+  "phoneEnd": {
+    "message": "Disconnect phone"
   }
 }

@@ -8,6 +8,7 @@ import { t, type Lang } from './i18n';
 import { authPage, decideClick, decideSelect, decideType, type Decision } from './policy';
 import type { ObjectSchema } from './schema';
 import type { Check, Tool, ToolDef } from './types';
+import { keyName } from './dom';
 
 const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const obj = (properties: Record<string, unknown>, required: string[] = []): ObjectSchema => ({ type: 'object', properties, required } as ObjectSchema);
@@ -42,18 +43,21 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
   return [
     {
       name: 'read_page',
+      risk: 'observe',
       description: 'Reads the page the person is on: its text and every control, each with a ref (e1, e2...). Call it first, and again after anything changes the page.',
       inputSchema: obj({}),
       run: () => page.read(),
     },
     {
       name: 'find',
+      risk: 'observe',
       description: 'Finds controls on the page whose name or value contains some words. Use it on long pages instead of reading everything.',
       inputSchema: obj({ query: S('Words to look for.') }, ['query']),
       run: (i) => page.find(str(i.query, 200)),
     },
     {
       name: 'click',
+      risk: 'write',
       description: 'Clicks a link, button, tab, checkbox, menu item or other control. A click that submits, saves, sends, deletes or pays waits for the person to approve it.',
       inputSchema: obj({ ref: REF }, ['ref']),
       check: async (i) => (await pageRefusal(page)) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
@@ -68,6 +72,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'type',
+      risk: 'write',
       description: 'Types text into a field (replacing what is there unless clear is false). Set submit to press Enter afterwards, which waits for approval unless it only searches.',
       inputSchema: obj({ ref: REF, text: S('What to type.'), clear: B('Replace the current text (default true).'), submit: B('Press Enter afterwards.') }, ['ref', 'text']),
       check: async (i) => (await pageRefusal(page)) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), i.submit === true)),
@@ -82,6 +87,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'select',
+      risk: 'interact',
       description: 'Chooses an option in a drop-down list (a <select>), by its text or value. For custom drop-downs, click them and then click the option.',
       inputSchema: obj({ ref: REF, value: S('The option to choose.') }, ['ref', 'value']),
       check: async (i) => (await pageRefusal(page)) ?? toCheck(decideSelect(await describeOr(str(i.ref, 20)))),
@@ -93,6 +99,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'scroll',
+      risk: 'observe',
       description: 'Scrolls the page: "down", "up", "top", "bottom", or to an element by ref.',
       inputSchema: obj({ to: S('down, up, top, bottom or a ref.') }, ['to']),
       run: async (i) => {
@@ -102,6 +109,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'navigate',
+      risk: 'navigate',
       description: 'Opens a page on this site by its path or URL. Prefer clicking links in the page; never guess an address.',
       inputSchema: obj({ url: S('A path like /orders or a URL on this site.') }, ['url']),
       run: async (i) => {
@@ -111,6 +119,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'go_back',
+      risk: 'navigate',
       description: 'Goes back to the previous page.',
       inputSchema: obj({}),
       run: async () => {
@@ -120,14 +129,140 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     },
     {
       name: 'point',
+      risk: 'observe',
       description: 'Frames an element on the page to show the person where something is, without clicking it.',
       inputSchema: obj({ ref: REF }, ['ref']),
       run: async (i) => ((await page.point(str(i.ref, 20))) ? 'Shown.' : 'That element is not on the page now.'),
     },
+    {
+      name: 'clear',
+      risk: 'interact',
+      description: 'Empties a text field.',
+      inputSchema: obj({ ref: REF }, ['ref']),
+      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), false)),
+      run: async (i) => {
+        await page.type(str(i.ref, 20), '', { clear: true });
+        return 'Cleared.';
+      },
+    },
+    ...optional(page.hover?.bind(page), (hover) => ({
+      name: 'hover',
+      risk: 'observe',
+      description: 'Moves the pointer over an element, for menus or tips that open on hover. Read the page afterwards.',
+      inputSchema: obj({ ref: REF }, ['ref']),
+      check: async () => (await pageRefusal(page)) ?? RUN,
+      run: async (i) => {
+        await hover(str(i.ref, 20));
+        return 'Hovered. Read the page to see what opened.';
+      },
+    })),
+    ...optional(page.doubleClick?.bind(page), (dbl) => ({
+      name: 'double_click',
+      risk: 'write',
+      description: 'Double-clicks an element (to open a row or edit a cell). Like click, one that saves or sends waits for approval.',
+      inputSchema: obj({ ref: REF }, ['ref']),
+      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
+      summary: async (i) => ({ text: t(lang(), 'sumClick', { name: await label(str(i.ref, 20)) }), fields: await page.formFields(str(i.ref, 20)) }),
+      show: async (i) => void (await page.point(str(i.ref, 20), 60_000)),
+      unshow: () => page.unpoint(),
+      run: async (i) => {
+        await dbl(str(i.ref, 20));
+        await page.settle();
+        return 'Double-clicked. Read the page to see what changed.';
+      },
+    })),
+    ...optional(page.pressKey?.bind(page), (press) => ({
+      name: 'press_key',
+      risk: 'write',
+      description: 'Presses one key: Enter, Escape, Tab, Backspace, Delete, Space, an arrow, PageUp, PageDown, Home or End; on an element by ref, or on what has focus. Enter in a form waits for approval unless it only searches.',
+      inputSchema: obj({ key: S('The key, like Escape or ArrowDown.'), ref: S('Optional: the element to press it on, like e12.') }, ['key']),
+      check: async (i) => {
+        const refused = await pageRefusal(page);
+        if (refused) return refused;
+        const key = keyName(str(i.key, 20));
+        if (!key) return { kind: 'refuse', why: 'press_key presses only Enter, Escape, Tab, Backspace, Delete, Space, arrows, PageUp, PageDown, Home and End.' };
+        const ref = str(i.ref, 20);
+        if (key !== 'Enter') return RUN;
+        const target = ref ? await describeOr(ref) : null;
+        return target ? toCheck(decideType(target, true)) : { kind: 'ask', why: 'Enter may submit a form' };
+      },
+      summary: async (i) => ({ text: `${str(i.key, 20)} · ${str(i.ref, 20) ? await label(str(i.ref, 20)) : ''}`.trim(), fields: str(i.ref, 20) ? await page.formFields(str(i.ref, 20)) : [] }),
+      run: async (i) => {
+        await press(str(i.ref, 20), str(i.key, 20));
+        await page.settle();
+        return `Pressed ${str(i.key, 20)}. Read the page to see what changed.`;
+      },
+    })),
+    ...optional(page.waitFor?.bind(page), (wait) => ({
+      name: 'wait',
+      risk: 'observe',
+      description: 'Waits for something to show on the page (text), or for some seconds, at most 15. Use it when a page is still loading or a result is on its way.',
+      inputSchema: obj({ text: S('Text to wait for (optional).'), seconds: { type: 'number', description: 'How long to wait at most, 1 to 15 (default 5).' } }),
+      timeoutMs: 20_000,
+      run: async (i) => {
+        const secs = Math.min(15, Math.max(1, typeof i.seconds === 'number' ? i.seconds : 5));
+        const text = str(i.text, 200);
+        const ok = await wait(text, secs * 1000);
+        return text ? (ok ? `"${text}" is on the page.` : `"${text}" did not show within ${secs} s.`) : `Waited ${secs} s.`;
+      },
+    })),
+    ...optional(page.forward?.bind(page), (fwd) => ({
+      name: 'go_forward',
+      risk: 'navigate',
+      description: 'Goes forward to the page you went back from.',
+      inputSchema: obj({}),
+      run: async () => {
+        await fwd();
+        return 'Went forward.';
+      },
+    })),
+    ...optional(page.reload?.bind(page), (reload) => ({
+      name: 'reload',
+      risk: 'navigate',
+      description: 'Reloads the page (when it is stuck or shows old data). Anything typed and not saved is lost.',
+      inputSchema: obj({}),
+      check: async () => ({ kind: 'ask', why: 'reloading loses anything typed and not saved' }) as Check,
+      summary: async () => ({ text: t(lang(), 'sumReload') }),
+      run: async () => {
+        await reload();
+        return 'Reloaded. Read the page.';
+      },
+    })),
+    ...optional(page.extract?.bind(page), (ext) => ({
+      name: 'extract',
+      risk: 'observe',
+      description: 'Returns the tables and lists on the page (or inside an element) as data: rows of cells and list items. Use it to copy figures or compare rows instead of reading everything.',
+      inputSchema: obj({ ref: S('Optional: only inside this element, like e12.') }),
+      check: async () => (await pageRefusal(page)) ?? RUN,
+      run: async (i) => ext(str(i.ref, 20)),
+    })),
+    ...optional(page.verify?.bind(page), (verify) => ({
+      name: 'verify',
+      risk: 'observe',
+      description: 'Checks that something worked, and returns what the page shows as evidence: text that should be there, text that should be gone, part of the address, or a field\'s value. Call it after a change and before telling the person it is done.',
+      inputSchema: obj({
+        text: S('Text that should be on the page now.'),
+        absent_text: S('Text that should be gone.'),
+        url_contains: S('Part of the address the page should have.'),
+        ref: S('An element whose value to check, like e12.'),
+        ref_value: S('The value that element should have.'),
+      }),
+      run: async (i) => {
+        const r = await verify({
+          text: str(i.text, 200) || undefined,
+          absent_text: str(i.absent_text, 200) || undefined,
+          url_contains: str(i.url_contains, 200) || undefined,
+          ref: str(i.ref, 20) || undefined,
+          ref_value: typeof i.ref_value === 'string' ? str(i.ref_value, 500) : undefined,
+        });
+        return (r.ok ? 'Verified: ' : 'Not verified: ') + r.evidence.join('; ') + '.';
+      },
+    })),
     ...(page.image
       ? [
           {
             name: 'look',
+            risk: 'observe' as const,
             description: 'Looks at an image on the page (a [eN] image line): a chart, a product photo, a scanned document or receipt. Use it only when the text on the page is not enough; it costs more than reading.',
             inputSchema: obj({ ref: REF }, ['ref']),
             check: async () => (await pageRefusal(page)) ?? { kind: 'run' as const },
@@ -136,6 +271,13 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
         ]
       : []),
   ];
+}
+
+const RUN: Check = { kind: 'run' };
+
+/** The tool make builds, when the adapter has fn (bound to the adapter); none otherwise. */
+function optional<F extends (...a: never[]) => unknown>(fn: F | undefined, make: (f: F) => Tool): Tool[] {
+  return fn ? [make(fn)] : [];
 }
 
 /** A tool the page registered (secretary.tool) as the runner keeps it. */

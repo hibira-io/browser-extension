@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "把重复的网页杂事交给 Hibi。一次只在你开启的网站上运行，每次提交都等你同意。"
+    "message": "把重复的网页杂事交给 Hibi。授权一次就能在各个网站使用，每次提交都等你同意。"
   },
   "actionTitle": {
     "message": "打开 Hibi"
@@ -30,7 +30,7 @@
     "message": "在这个标签页打开一个网站，就能在这里使用 Hibi。"
   },
   "siteOffIntro": {
-    "message": "Hibi 在 $1 尚未开启。开启后 Hibi 才能读取并操作这个网站，随时可以关闭。"
+    "message": "你已在 $1 关闭 Hibi。重新开启后，Hibi 才能读取并操作这个网站。"
   },
   "turnOn": {
     "message": "在 $1 开启"
@@ -109,5 +109,197 @@
   },
   "forgetFolder": {
     "message": "不再使用这个文件夹"
+  },
+  "modelMode": {
+    "message": "模型"
+  },
+  "modeAuto": {
+    "message": "自动"
+  },
+  "modeEconomy": {
+    "message": "经济"
+  },
+  "modeBalanced": {
+    "message": "均衡"
+  },
+  "modePerformance": {
+    "message": "性能"
+  },
+  "modeAutoTip": {
+    "message": "Hibi 会为每一步选择模型"
+  },
+  "modeEconomyTip": {
+    "message": "成本最低，适合简单页面"
+  },
+  "modeBalancedTip": {
+    "message": "每一步都用更强的模型"
+  },
+  "modePerformanceTip": {
+    "message": "优先使用最强的模型"
+  },
+  "waitingApproval": {
+    "message": "等待你的同意…"
+  },
+  "actHover": {
+    "message": "把鼠标移到 $1"
+  },
+  "actKey": {
+    "message": "按下 $1"
+  },
+  "actWait": {
+    "message": "等待页面加载"
+  },
+  "actVerify": {
+    "message": "确认结果"
+  },
+  "actTabs": {
+    "message": "切换标签页"
+  },
+  "sumCloseTab": {
+    "message": "关闭标签页“$1”"
+  },
+  "allSitesIntro": {
+    "message": "让 Hibi 在网站上帮你办事，从 $1 开始。Chrome 只问一次，之后所有网站都能用。提交任何内容前 Hibi 仍会先问你，也不会碰登录页。任何网站都可以单独关闭。"
+  },
+  "allowSites": {
+    "message": "允许 Hibi 使用网站"
+  },
+  "voiceStart": {
+    "message": "和 Hibi 说话（按住说话，或点一下开始）"
+  },
+  "voiceStop": {
+    "message": "停止并保留刚才说的"
+  },
+  "voiceCancel": {
+    "message": "取消"
+  },
+  "voiceClose": {
+    "message": "关闭语音"
+  },
+  "voiceModeLabel": {
+    "message": "说的话用来做什么"
+  },
+  "voiceCommand": {
+    "message": "指令"
+  },
+  "voiceCommandTip": {
+    "message": "按你说的去做"
+  },
+  "voiceDictation": {
+    "message": "听写"
+  },
+  "voiceDictationTip": {
+    "message": "先放在这里，等你点“插入”才填进网页输入框"
+  },
+  "voiceTranslation": {
+    "message": "翻译"
+  },
+  "voiceTranslationTip": {
+    "message": "每说完一句就翻译"
+  },
+  "voiceLang": {
+    "message": "说话语言"
+  },
+  "voiceTo": {
+    "message": "翻译成"
+  },
+  "voiceKeepListening": {
+    "message": "停顿时也继续听"
+  },
+  "voiceListening": {
+    "message": "正在听…"
+  },
+  "voiceDenied": {
+    "message": "Hibi 还不能使用麦克风。"
+  },
+  "voiceAllowMic": {
+    "message": "允许使用麦克风"
+  },
+  "voiceUnsupported": {
+    "message": "这个浏览器不支持语音输入。"
+  },
+  "voiceNetwork": {
+    "message": "语音识别连接中断了，请再试一次。"
+  },
+  "voiceError": {
+    "message": "已停止收音，请再试一次。"
+  },
+  "voiceNothing": {
+    "message": "没有听到声音，请再试一次。"
+  },
+  "dictInsert": {
+    "message": "插入网页输入框"
+  },
+  "dictCopy": {
+    "message": "复制"
+  },
+  "dictUse": {
+    "message": "作为消息发给 Hibi"
+  },
+  "dictDiscard": {
+    "message": "丢弃"
+  },
+  "dictCopied": {
+    "message": "已复制"
+  },
+  "dictInserted": {
+    "message": "已插入，没有提交任何内容。"
+  },
+  "dictNoField": {
+    "message": "请先点一下网页上的输入框，再点“插入”。"
+  },
+  "dictPrivate": {
+    "message": "Hibi 不会在密码、银行卡或验证码输入框里打字。"
+  },
+  "dictSignin": {
+    "message": "登录页面需要你自己操作，Hibi 不会在那里打字。"
+  },
+  "dictSiteOff": {
+    "message": "这个网站的 Hibi 已关闭。"
+  },
+  "translateFailed": {
+    "message": "这一段无法翻译。"
+  },
+  "micTitle": {
+    "message": "让 Hibi 使用麦克风"
+  },
+  "micIntro": {
+    "message": "Chrome 只会询问一次。只有侧边栏的麦克风按钮打开时，Hibi 才会听。"
+  },
+  "micAllow": {
+    "message": "允许使用麦克风"
+  },
+  "micDone": {
+    "message": "好了。关闭这个标签页，回到侧边栏和 Hibi 说话吧。"
+  },
+  "micBlocked": {
+    "message": "麦克风已被屏蔽。请在 Chrome 的网站设置中允许 Hibi 使用，然后再试一次。"
+  },
+  "phoneStart": {
+    "message": "用手机继续"
+  },
+  "phoneScanTitle": {
+    "message": "用手机相机扫描"
+  },
+  "phoneScanHint": {
+    "message": "在手机上查看 Hibi 的进度并同意操作。工作仍在这台电脑上进行，请保持侧边栏打开。这个二维码只能用一次，10 分钟内有效。"
+  },
+  "phoneWaiting": {
+    "message": "$1 想要连接。只有是你自己的手机才允许。"
+  },
+  "phoneAllow": {
+    "message": "允许"
+  },
+  "phoneDecline": {
+    "message": "拒绝"
+  },
+  "phoneOn": {
+    "message": "手机已连接"
+  },
+  "phoneOnNamed": {
+    "message": "$1 已连接"
+  },
+  "phoneEnd": {
+    "message": "断开手机连接"
   }
 }
