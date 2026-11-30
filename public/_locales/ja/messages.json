@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "繰り返しのウェブ作業を Hibi に。サイトごとにオンにでき、送信の前には必ずあなたの承認を待ちます。"
+    "message": "繰り返しのウェブ作業を Hibi に。最初に一度許可すればどのサイトでも使え、送信の前には必ずあなたの承認を待ちます。"
   },
   "actionTitle": {
     "message": "Hibi を開く"
@@ -30,7 +30,7 @@
     "message": "このタブでウェブサイトを開くと、ここで Hibi を使えます。"
   },
   "siteOffIntro": {
-    "message": "$1 では Hibi はオフです。オンにすると Hibi がこのサイトを読み取り操作できます。いつでもオフにできます。"
+    "message": "$1 では Hibi をオフにしています。オンに戻すと、Hibi がこのサイトを読み取って操作できます。"
   },
   "turnOn": {
     "message": "$1 でオンにする"
@@ -157,5 +157,11 @@
   },
   "sumCloseTab": {
     "message": "タブ「$1」を閉じる"
+  },
+  "allSitesIntro": {
+    "message": "$1 をはじめ、Web サイトで Hibi が作業できるようにします。Chrome の確認は一度だけで、すべてのサイトが対象です。送信の前には必ず確認し、ログインページには触れません。サイトごとにオフにできます。"
+  },
+  "allowSites": {
+    "message": "Web サイトで Hibi を許可"
   }
 }

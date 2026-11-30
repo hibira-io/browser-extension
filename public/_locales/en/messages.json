@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "Hand repetitive web chores to Hibi. Turn it on one site at a time; every submit waits for your approval."
+    "message": "Hand repetitive web chores to Hibi. One quick setup, then it works on any site; every submit waits for your approval."
   },
   "actionTitle": {
     "message": "Open Hibi"
@@ -30,7 +30,7 @@
     "message": "Open a website in this tab to use Hibi here."
   },
   "siteOffIntro": {
-    "message": "Hibi is off for $1. Turn it on to let Hibi read and work on this site. You can turn it off any time."
+    "message": "You turned Hibi off for $1. Turn it back on to let Hibi read and work on this site."
   },
   "turnOn": {
     "message": "Turn on for $1"
@@ -157,5 +157,11 @@
   },
   "sumCloseTab": {
     "message": "Close the tab “$1”"
+  },
+  "allSitesIntro": {
+    "message": "Let Hibi work on websites, starting with $1. Chrome asks once, for all websites. Hibi still asks before anything is submitted and never touches sign-in pages. You can turn it off for any site."
+  },
+  "allowSites": {
+    "message": "Allow Hibi on websites"
   }
 }

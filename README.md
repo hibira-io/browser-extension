@@ -1,8 +1,8 @@
 # Hibi for Chrome
 
-Hibi in Chrome's side panel: hand repetitive web chores to Hibi, one site at a time, with your approval before anything is submitted.
+Hibi in Chrome's side panel: hand repetitive web chores to Hibi on any site, with your approval before anything is submitted.
 
-- **One site at a time.** The extension asks for no website access at install. Turn Hibi on for a site from the panel, and Chrome grants that site only. Turn it off any time.
+- **One quick setup.** The extension asks for no website access at install. The first time you use Hibi on a site, one Chrome prompt lets it work on websites (optional host permissions), so there is no step per site after that. Turn Hibi off for any site from the panel; that site goes on a list Hibi checks before every action.
 - **Reads, clicks and types for you.** Menus, tabs, search, filters, typing and paging run without asking at each step.
 - **Asks before it submits.** A save, send, pay or delete is filled in and then waits for your Approve.
 - **Never on sign-in pages.** Sign-in, sign-up and robot-check pages are yours. Hibi never reads or types passwords, card numbers or one-time codes.

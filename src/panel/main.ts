@@ -14,7 +14,7 @@ import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/f
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
 import { tabTools } from '../chrome/tabTools';
-import { isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
+import { granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 
 const t = (key: string, ...subs: string[]): string => chrome.i18n.getMessage(key, subs) || key;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -87,6 +87,9 @@ async function refresh(): Promise<void> {
   if (!session) return showGate(t('signInIntro'), t('signIn'), onSignIn);
   if (tab && tab.url === undefined) return showGate(t('needInvoke'));
   if (!origin) return showGate(t('unsupportedPage'));
+  if (!(await granted(url))) {
+    return showGate(t('allSitesIntro', new URL(url).host), t('allowSites'), onTurnOn);
+  }
   if (!(await isOn(url))) {
     return showGate(t('siteOffIntro', new URL(url).host), t('turnOn', new URL(url).host), onTurnOn);
   }

@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "반복되는 웹 작업을 Hibi에게 맡기세요. 사이트마다 켜고, 제출 전에는 항상 승인을 기다립니다."
+    "message": "반복되는 웹 작업을 Hibi에게 맡기세요. 처음 한 번 허용하면 어느 사이트에서나 쓸 수 있고, 제출 전에는 항상 승인을 기다립니다."
   },
   "actionTitle": {
     "message": "Hibi 열기"
@@ -30,7 +30,7 @@
     "message": "이 탭에서 웹사이트를 열면 여기서 Hibi를 쓸 수 있습니다."
   },
   "siteOffIntro": {
-    "message": "$1에서 Hibi가 꺼져 있습니다. 켜면 Hibi가 이 사이트를 읽고 작업할 수 있으며 언제든 끌 수 있습니다."
+    "message": "$1에서 Hibi를 꺼 두었습니다. 다시 켜면 Hibi가 이 사이트를 읽고 작업할 수 있습니다."
   },
   "turnOn": {
     "message": "$1에서 켜기"
@@ -157,5 +157,11 @@
   },
   "sumCloseTab": {
     "message": "\"$1\" 탭 닫기"
+  },
+  "allSitesIntro": {
+    "message": "$1부터 웹사이트에서 Hibi가 일할 수 있게 합니다. Chrome은 한 번만, 모든 웹사이트에 대해 묻습니다. 무언가를 제출하기 전에는 여전히 먼저 묻고, 로그인 페이지는 건드리지 않습니다. 사이트마다 끌 수 있습니다."
+  },
+  "allowSites": {
+    "message": "웹사이트에서 Hibi 허용"
   }
 }

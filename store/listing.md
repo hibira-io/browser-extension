@@ -6,7 +6,7 @@ Copy for the developer dashboard. Chrome doesn't let extensions operate Web Stor
 
 **Name** (from the manifest): Hibi by Hibira
 
-**Summary** (from the manifest, 132 max): Hand repetitive web chores to Hibi. Turn it on one site at a time; every submit waits for your approval.
+**Summary** (from the manifest, 132 max): Hand repetitive web chores to Hibi. One quick setup, then it works on any site; every submit waits for your approval.
 
 **Category:** Productivity → Workflow & Planning
 
@@ -18,7 +18,7 @@ Copy for the developer dashboard. Chrome doesn't let extensions operate Web Stor
 `e2e/shots/store/<lang>/`, in this order:
 1. `4-done-light.png`: a chore done, with the approved submit
 2. `3-approval-light.png`: the approval card before a save
-3. `2-site-off-light.png`: turning Hibi on for one site
+3. `2-site-off-light.png`: allowing Hibi on websites (one time)
 4. `3-approval-dark.png`: dark mode
 5. `1-signin-light.png`: sign-in
 
@@ -42,11 +42,11 @@ Hibi carries out web chores the user asks for in the side panel, on sites the us
 |---|---|
 | sidePanel | Hibi's conversation and approval cards are shown in Chrome's side panel. |
 | activeTab | When the user clicks the toolbar button, presses the shortcut or picks "Use Hibi on this site", the panel learns which site the tab is on so it can offer to turn Hibi on there. |
-| scripting | Injects Hibi's page tools (read the page, click, type, select, scroll) into the active tab, only on sites the user turned on. |
+| scripting | Injects Hibi's page tools (read the page, click, type, select, scroll) into the active tab, only on websites the user allowed and has not turned off. |
 | storage | Keeps the user's sign-in session on this device. |
 | identity | Signs the user in to their Hibira account (Sign in with Hibira, OAuth with PKCE) with launchWebAuthFlow. |
 | contextMenus | Adds "Use Hibi on this site" to the page's right-click menu. |
-| Host permissions (optional) | Requested one origin at a time, only when the user presses "Turn on for <site>", so Hibi can work on that site. None are requested at install, and the user can turn any site off. |
+| Host permissions (optional) | None at install. The first time the user asks Hibi to work on a site, Chrome asks once for access to websites (https and http), so Hibi can read and act on the pages the user asks it to. The user can turn Hibi off for any site from the panel, and revoke access in Chrome's extension settings. Hibi acts only in the tab where the user gave it a task. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the server returns data only.)
 

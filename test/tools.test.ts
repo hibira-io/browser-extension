@@ -77,6 +77,7 @@ describe('tab tools', () => {
       },
       scripting: { executeScript: async () => [] },
       permissions: { contains: async () => true },
+      storage: { local: { get: async () => ({}) } },
       i18n: { getMessage: () => '' },
     });
   });

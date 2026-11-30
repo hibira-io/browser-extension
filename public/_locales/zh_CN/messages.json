@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "把重复的网页杂事交给 Hibi。一次只在你开启的网站上运行，每次提交都等你同意。"
+    "message": "把重复的网页杂事交给 Hibi。授权一次就能在各个网站使用，每次提交都等你同意。"
   },
   "actionTitle": {
     "message": "打开 Hibi"
@@ -30,7 +30,7 @@
     "message": "在这个标签页打开一个网站，就能在这里使用 Hibi。"
   },
   "siteOffIntro": {
-    "message": "Hibi 在 $1 尚未开启。开启后 Hibi 才能读取并操作这个网站，随时可以关闭。"
+    "message": "你已在 $1 关闭 Hibi。重新开启后，Hibi 才能读取并操作这个网站。"
   },
   "turnOn": {
     "message": "在 $1 开启"
@@ -157,5 +157,11 @@
   },
   "sumCloseTab": {
     "message": "关闭标签页“$1”"
+  },
+  "allSitesIntro": {
+    "message": "让 Hibi 在网站上帮你办事，从 $1 开始。Chrome 只问一次，之后所有网站都能用。提交任何内容前 Hibi 仍会先问你，也不会碰登录页。任何网站都可以单独关闭。"
+  },
+  "allowSites": {
+    "message": "允许 Hibi 使用网站"
   }
 }

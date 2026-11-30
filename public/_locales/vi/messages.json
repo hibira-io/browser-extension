@@ -3,7 +3,7 @@
     "message": "Hibi by Hibira"
   },
   "extDescription": {
-    "message": "Giao việc web lặp đi lặp lại cho Hibi. Bật cho từng trang web; mọi lần gửi đều chờ bạn duyệt."
+    "message": "Giao việc web lặp đi lặp lại cho Hibi. Cho phép một lần là dùng được trên mọi trang; mọi lần gửi đều chờ bạn duyệt."
   },
   "actionTitle": {
     "message": "Mở Hibi"
@@ -30,7 +30,7 @@
     "message": "Mở một trang web trong thẻ này để dùng Hibi tại đây."
   },
   "siteOffIntro": {
-    "message": "Hibi đang tắt trên $1. Bật lên để Hibi đọc và thao tác trên trang này. Bạn có thể tắt bất cứ lúc nào."
+    "message": "Bạn đã tắt Hibi cho $1. Bật lại để Hibi đọc và thao tác trên trang này."
   },
   "turnOn": {
     "message": "Bật trên $1"
@@ -157,5 +157,11 @@
   },
   "sumCloseTab": {
     "message": "Đóng thẻ \"$1\""
+  },
+  "allSitesIntro": {
+    "message": "Cho phép Hibi làm việc trên các trang web, bắt đầu từ $1. Chrome chỉ hỏi một lần cho mọi trang web. Hibi vẫn hỏi trước khi gửi bất cứ thứ gì và không động vào trang đăng nhập. Bạn có thể tắt cho từng trang."
+  },
+  "allowSites": {
+    "message": "Cho phép Hibi trên các trang web"
   }
 }
