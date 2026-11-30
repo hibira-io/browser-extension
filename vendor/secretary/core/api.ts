@@ -96,6 +96,11 @@ export class HttpTransport implements Transport, HandoffTransport {
     return this.call('POST', '/turn', req, signal);
   }
 
+  /** Translates a finished piece of speech or text (internal/secretary translate.go). */
+  translate(req: { text: string; to: string; from?: string }, signal?: AbortSignal): Promise<{ text: string; from: string; to: string }> {
+    return this.call('POST', '/translate', req, signal);
+  }
+
   startHandoff(): Promise<HandoffStart> {
     return this.call('POST', '/handoff', undefined);
   }

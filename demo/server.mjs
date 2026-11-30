@@ -90,6 +90,12 @@ function readBody(req) {
   });
 }
 
+// Canned translations for the e2e's spoken sentences.
+const DEMO_TRANSLATIONS = {
+  'Please ship order 1042 tomorrow morning': { 'zh-TW': '請在明天早上出貨訂單 1042', ja: '注文 1042 を明日の朝に発送してください', en: 'Please ship order 1042 tomorrow morning' },
+  '訂單 1042 請明天早上出貨': { en: 'Please ship order 1042 tomorrow morning', ja: '注文 1042 を明日の朝に発送してください', 'zh-TW': '訂單 1042 請明天早上出貨' },
+};
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE' };
@@ -98,6 +104,12 @@ createServer(async (req, res) => {
   if (url.pathname === '/secretary/v1/me') {
     const me = { workspace: 'Personal', auto_mode: false, branding: true, user: 'demo@example.com', enabled: true, tasks: { used: 3, included: 30, extra: 0 }, model_mode: 'auto', model_modes: ['auto', 'economy', 'balanced'] };
     return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(me));
+  }
+  if (url.pathname === '/secretary/v1/translate' && req.method === 'POST') {
+    // A stand-in for the server's translation (internal/secretary/translate.go).
+    const body = JSON.parse(await readBody(req));
+    const text = DEMO_TRANSLATIONS[body.text]?.[body.to] ?? body.text;
+    return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify({ text, from: body.from ?? '', to: body.to }));
   }
   if (url.pathname === '/secretary/v1/turn' && req.method === 'POST') {
     const body = JSON.parse(await readBody(req));

@@ -163,5 +163,116 @@
   },
   "allowSites": {
     "message": "允许 Hibi 使用网站"
+  },
+  "voiceStart": {
+    "message": "和 Hibi 说话（按住说话，或点一下开始）"
+  },
+  "voiceStop": {
+    "message": "停止并保留刚才说的"
+  },
+  "voiceCancel": {
+    "message": "取消"
+  },
+  "voiceClose": {
+    "message": "关闭语音"
+  },
+  "voiceModeLabel": {
+    "message": "说的话用来做什么"
+  },
+  "voiceCommand": {
+    "message": "指令"
+  },
+  "voiceCommandTip": {
+    "message": "按你说的去做"
+  },
+  "voiceDictation": {
+    "message": "听写"
+  },
+  "voiceDictationTip": {
+    "message": "先放在这里，等你点“插入”才填进网页输入框"
+  },
+  "voiceTranslation": {
+    "message": "翻译"
+  },
+  "voiceTranslationTip": {
+    "message": "每说完一句就翻译"
+  },
+  "voiceLang": {
+    "message": "说话语言"
+  },
+  "voiceTo": {
+    "message": "翻译成"
+  },
+  "voiceKeepListening": {
+    "message": "停顿时也继续听"
+  },
+  "voiceListening": {
+    "message": "正在听…"
+  },
+  "voiceDenied": {
+    "message": "Hibi 还不能使用麦克风。"
+  },
+  "voiceAllowMic": {
+    "message": "允许使用麦克风"
+  },
+  "voiceUnsupported": {
+    "message": "这个浏览器不支持语音输入。"
+  },
+  "voiceNetwork": {
+    "message": "语音识别连接中断了，请再试一次。"
+  },
+  "voiceError": {
+    "message": "已停止收音，请再试一次。"
+  },
+  "voiceNothing": {
+    "message": "没有听到声音，请再试一次。"
+  },
+  "dictInsert": {
+    "message": "插入网页输入框"
+  },
+  "dictCopy": {
+    "message": "复制"
+  },
+  "dictUse": {
+    "message": "作为消息发给 Hibi"
+  },
+  "dictDiscard": {
+    "message": "丢弃"
+  },
+  "dictCopied": {
+    "message": "已复制"
+  },
+  "dictInserted": {
+    "message": "已插入，没有提交任何内容。"
+  },
+  "dictNoField": {
+    "message": "请先点一下网页上的输入框，再点“插入”。"
+  },
+  "dictPrivate": {
+    "message": "Hibi 不会在密码、银行卡或验证码输入框里打字。"
+  },
+  "dictSignin": {
+    "message": "登录页面需要你自己操作，Hibi 不会在那里打字。"
+  },
+  "dictSiteOff": {
+    "message": "这个网站的 Hibi 已关闭。"
+  },
+  "translateFailed": {
+    "message": "这一段无法翻译。"
+  },
+  "micTitle": {
+    "message": "让 Hibi 使用麦克风"
+  },
+  "micIntro": {
+    "message": "Chrome 只会询问一次。只有侧边栏的麦克风按钮打开时，Hibi 才会听。"
+  },
+  "micAllow": {
+    "message": "允许使用麦克风"
+  },
+  "micDone": {
+    "message": "好了。关闭这个标签页，回到侧边栏和 Hibi 说话吧。"
+  },
+  "micBlocked": {
+    "message": "麦克风已被屏蔽。请在 Chrome 的网站设置中允许 Hibi 使用，然后再试一次。"
   }
 }

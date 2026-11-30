@@ -12,3 +12,4 @@ export { pickLang, STRINGS, type Lang } from './i18n';
 export { webMCPTools } from './webmcp';
 export type { FromSchema, JSONSchema, ObjectSchema } from './schema';
 export type { Block, Message, Tool, ToolDef, ToolContext, Check, Summary, TurnResult, PanelInfo } from './types';
+export { BrowserSpeech, SegmentTranslator, SPEECH_LANGS, translationTag, formatDuration, type SpeechProvider, type ListenOptions, type ListenSession, type VoiceMode, type EndReason, type Translated } from './speech';

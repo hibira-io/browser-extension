@@ -163,5 +163,116 @@
   },
   "allowSites": {
     "message": "Web サイトで Hibi を許可"
+  },
+  "voiceStart": {
+    "message": "Hibi に話しかける（長押しで話す、クリックで開始）"
+  },
+  "voiceStop": {
+    "message": "止めて、話した内容を残す"
+  },
+  "voiceCancel": {
+    "message": "キャンセル"
+  },
+  "voiceClose": {
+    "message": "音声を閉じる"
+  },
+  "voiceModeLabel": {
+    "message": "話した言葉の使い道"
+  },
+  "voiceCommand": {
+    "message": "指示"
+  },
+  "voiceCommandTip": {
+    "message": "話した内容を Hibi が実行します"
+  },
+  "voiceDictation": {
+    "message": "音声入力"
+  },
+  "voiceDictationTip": {
+    "message": "「挿入」を押すまでここに残し、ページの入力欄に入れます"
+  },
+  "voiceTranslation": {
+    "message": "翻訳"
+  },
+  "voiceTranslationTip": {
+    "message": "一文話し終えるごとに翻訳します"
+  },
+  "voiceLang": {
+    "message": "話す言語"
+  },
+  "voiceTo": {
+    "message": "翻訳先"
+  },
+  "voiceKeepListening": {
+    "message": "間が空いても聞き続ける"
+  },
+  "voiceListening": {
+    "message": "聞いています…"
+  },
+  "voiceDenied": {
+    "message": "Hibi はまだマイクを使えません。"
+  },
+  "voiceAllowMic": {
+    "message": "マイクを許可"
+  },
+  "voiceUnsupported": {
+    "message": "このブラウザでは音声入力を使えません。"
+  },
+  "voiceNetwork": {
+    "message": "音声認識の接続が切れました。もう一度お試しください。"
+  },
+  "voiceError": {
+    "message": "聞き取りが止まりました。もう一度お試しください。"
+  },
+  "voiceNothing": {
+    "message": "聞き取れませんでした。もう一度お試しください。"
+  },
+  "dictInsert": {
+    "message": "ページの入力欄に挿入"
+  },
+  "dictCopy": {
+    "message": "コピー"
+  },
+  "dictUse": {
+    "message": "Hibi へのメッセージにする"
+  },
+  "dictDiscard": {
+    "message": "破棄"
+  },
+  "dictCopied": {
+    "message": "コピーしました"
+  },
+  "dictInserted": {
+    "message": "挿入しました。何も送信していません。"
+  },
+  "dictNoField": {
+    "message": "先にページの入力欄をクリックしてから「挿入」を押してください。"
+  },
+  "dictPrivate": {
+    "message": "Hibi はパスワード、カード番号、確認コードの欄には入力しません。"
+  },
+  "dictSignin": {
+    "message": "ログインページはご自身で操作してください。Hibi は入力しません。"
+  },
+  "dictSiteOff": {
+    "message": "このサイトでは Hibi がオフです。"
+  },
+  "translateFailed": {
+    "message": "この部分は翻訳できませんでした。"
+  },
+  "micTitle": {
+    "message": "Hibi にマイクの使用を許可"
+  },
+  "micIntro": {
+    "message": "Chrome の確認は一度だけです。Hibi が聞くのは、パネルのマイクボタンがオンのときだけです。"
+  },
+  "micAllow": {
+    "message": "マイクを許可"
+  },
+  "micDone": {
+    "message": "完了しました。このタブを閉じて、パネルで Hibi に話しかけてください。"
+  },
+  "micBlocked": {
+    "message": "マイクがブロックされています。Chrome のサイト設定で Hibi に許可してから、もう一度お試しください。"
   }
 }

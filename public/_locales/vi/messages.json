@@ -163,5 +163,116 @@
   },
   "allowSites": {
     "message": "Cho phép Hibi trên các trang web"
+  },
+  "voiceStart": {
+    "message": "Nói với Hibi (giữ để nói, hoặc bấm để bắt đầu)"
+  },
+  "voiceStop": {
+    "message": "Dừng và giữ lại điều bạn đã nói"
+  },
+  "voiceCancel": {
+    "message": "Hủy"
+  },
+  "voiceClose": {
+    "message": "Đóng giọng nói"
+  },
+  "voiceModeLabel": {
+    "message": "Dùng lời nói để làm gì"
+  },
+  "voiceCommand": {
+    "message": "Lệnh"
+  },
+  "voiceCommandTip": {
+    "message": "Hibi làm theo điều bạn nói"
+  },
+  "voiceDictation": {
+    "message": "Đọc chính tả"
+  },
+  "voiceDictationTip": {
+    "message": "Lời nói chờ ở đây cho đến khi bạn chèn vào ô trên trang"
+  },
+  "voiceTranslation": {
+    "message": "Dịch"
+  },
+  "voiceTranslationTip": {
+    "message": "Dịch từng câu khi bạn nói xong"
+  },
+  "voiceLang": {
+    "message": "Ngôn ngữ nói"
+  },
+  "voiceTo": {
+    "message": "Dịch sang"
+  },
+  "voiceKeepListening": {
+    "message": "Tiếp tục nghe khi bạn ngừng"
+  },
+  "voiceListening": {
+    "message": "Đang nghe…"
+  },
+  "voiceDenied": {
+    "message": "Hibi chưa dùng được micrô."
+  },
+  "voiceAllowMic": {
+    "message": "Cho phép micrô"
+  },
+  "voiceUnsupported": {
+    "message": "Trình duyệt này không hỗ trợ nhập bằng giọng nói."
+  },
+  "voiceNetwork": {
+    "message": "Nhận dạng giọng nói bị mất kết nối. Hãy thử lại."
+  },
+  "voiceError": {
+    "message": "Đã ngừng nghe. Hãy thử lại."
+  },
+  "voiceNothing": {
+    "message": "Không nghe thấy gì. Hãy thử lại."
+  },
+  "dictInsert": {
+    "message": "Chèn vào ô trên trang"
+  },
+  "dictCopy": {
+    "message": "Sao chép"
+  },
+  "dictUse": {
+    "message": "Gửi làm tin nhắn cho Hibi"
+  },
+  "dictDiscard": {
+    "message": "Bỏ"
+  },
+  "dictCopied": {
+    "message": "Đã sao chép"
+  },
+  "dictInserted": {
+    "message": "Đã chèn. Chưa gửi gì cả."
+  },
+  "dictNoField": {
+    "message": "Hãy bấm vào ô trên trang trước, rồi bấm Chèn."
+  },
+  "dictPrivate": {
+    "message": "Hibi không gõ vào ô mật khẩu, số thẻ hoặc mã xác minh."
+  },
+  "dictSignin": {
+    "message": "Trang đăng nhập là của bạn. Hibi không gõ ở đó."
+  },
+  "dictSiteOff": {
+    "message": "Hibi đang tắt cho trang này."
+  },
+  "translateFailed": {
+    "message": "Không dịch được phần này."
+  },
+  "micTitle": {
+    "message": "Cho phép Hibi dùng micrô"
+  },
+  "micIntro": {
+    "message": "Chrome chỉ hỏi một lần. Hibi chỉ nghe khi nút micrô trong bảng bên đang bật."
+  },
+  "micAllow": {
+    "message": "Cho phép micrô"
+  },
+  "micDone": {
+    "message": "Xong. Hãy đóng thẻ này và nói với Hibi trong bảng bên."
+  },
+  "micBlocked": {
+    "message": "Micrô đang bị chặn. Hãy cho phép Hibi trong cài đặt trang web của Chrome, rồi thử lại."
   }
 }

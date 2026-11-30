@@ -15,6 +15,9 @@ import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
 import { tabTools } from '../chrome/tabTools';
 import { granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
+import { BrowserSpeech } from '../../vendor/secretary/core/speech';
+import { insertIntoPage } from '../chrome/dictate';
+import { Voice, type VoicePrefs } from './voice';
 
 const t = (key: string, ...subs: string[]): string => chrome.i18n.getMessage(key, subs) || key;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -465,6 +468,31 @@ async function run(): Promise<void> {
     await refresh();
   }
 }
+
+// Voice: the mic button and its bar (voice.ts). The microphone is granted on
+// an extension page (mic.html), because a side panel can't show Chrome's
+// microphone prompt.
+const voice = new Voice({
+  t,
+  speech: new BrowserSpeech(),
+  translate: (req) => transport.translate(req),
+  uiLang: chrome.i18n.getUILanguage(),
+  input,
+  log,
+  bar: $('voice'),
+  mic: $<HTMLButtonElement>('mic'),
+  send: () => void run(),
+  busy: () => running !== null,
+  insert: async (text) => (tab?.id && tab.url ? insertIntoPage(tab.id, tab.url, text) : 'none'),
+  copy: (text) => navigator.clipboard.writeText(text),
+  micSetup: () => void chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') }),
+  load: async () => ((await chrome.storage.local.get('voice')).voice ?? {}) as Partial<VoicePrefs>,
+  save: (p) => chrome.storage.local.set({ voice: p }),
+});
+// Leaving the tab ends listening, keeping what was said.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && voice.listening) voice.stop();
+});
 
 chrome.tabs.onActivated.addListener(() => void (running ? undefined : refresh()));
 chrome.tabs.onUpdated.addListener((id, info) => {

@@ -163,5 +163,116 @@
   },
   "allowSites": {
     "message": "อนุญาต Hibi บนเว็บไซต์"
+  },
+  "voiceStart": {
+    "message": "พูดกับ Hibi (กดค้างเพื่อพูด หรือคลิกเพื่อเริ่ม)"
+  },
+  "voiceStop": {
+    "message": "หยุดและเก็บสิ่งที่พูดไว้"
+  },
+  "voiceCancel": {
+    "message": "ยกเลิก"
+  },
+  "voiceClose": {
+    "message": "ปิดเสียง"
+  },
+  "voiceModeLabel": {
+    "message": "จะใช้คำพูดทำอะไร"
+  },
+  "voiceCommand": {
+    "message": "คำสั่ง"
+  },
+  "voiceCommandTip": {
+    "message": "Hibi ทำตามที่คุณพูด"
+  },
+  "voiceDictation": {
+    "message": "พิมพ์ด้วยเสียง"
+  },
+  "voiceDictationTip": {
+    "message": "ข้อความรออยู่ที่นี่จนกว่าคุณจะกดแทรกลงในช่องบนหน้าเว็บ"
+  },
+  "voiceTranslation": {
+    "message": "แปล"
+  },
+  "voiceTranslationTip": {
+    "message": "แปลทุกประโยคที่พูดจบ"
+  },
+  "voiceLang": {
+    "message": "ภาษาที่พูด"
+  },
+  "voiceTo": {
+    "message": "แปลเป็น"
+  },
+  "voiceKeepListening": {
+    "message": "ฟังต่อแม้หยุดพูดชั่วครู่"
+  },
+  "voiceListening": {
+    "message": "กำลังฟัง…"
+  },
+  "voiceDenied": {
+    "message": "Hibi ยังใช้ไมโครโฟนไม่ได้"
+  },
+  "voiceAllowMic": {
+    "message": "อนุญาตไมโครโฟน"
+  },
+  "voiceUnsupported": {
+    "message": "เบราว์เซอร์นี้ไม่รองรับการป้อนด้วยเสียง"
+  },
+  "voiceNetwork": {
+    "message": "การรู้จำเสียงขาดการเชื่อมต่อ ลองอีกครั้ง"
+  },
+  "voiceError": {
+    "message": "หยุดฟังแล้ว ลองอีกครั้ง"
+  },
+  "voiceNothing": {
+    "message": "ไม่ได้ยินอะไรเลย ลองอีกครั้ง"
+  },
+  "dictInsert": {
+    "message": "แทรกลงในช่องบนหน้าเว็บ"
+  },
+  "dictCopy": {
+    "message": "คัดลอก"
+  },
+  "dictUse": {
+    "message": "ส่งเป็นข้อความถึง Hibi"
+  },
+  "dictDiscard": {
+    "message": "ทิ้ง"
+  },
+  "dictCopied": {
+    "message": "คัดลอกแล้ว"
+  },
+  "dictInserted": {
+    "message": "แทรกแล้ว ยังไม่ได้ส่งอะไร"
+  },
+  "dictNoField": {
+    "message": "คลิกช่องบนหน้าเว็บก่อน แล้วกดแทรก"
+  },
+  "dictPrivate": {
+    "message": "Hibi ไม่พิมพ์ในช่องรหัสผ่าน หมายเลขบัตร หรือรหัสยืนยัน"
+  },
+  "dictSignin": {
+    "message": "หน้าเข้าสู่ระบบเป็นของคุณ Hibi ไม่พิมพ์ในหน้านั้น"
+  },
+  "dictSiteOff": {
+    "message": "Hibi ปิดอยู่สำหรับเว็บไซต์นี้"
+  },
+  "translateFailed": {
+    "message": "แปลส่วนนี้ไม่ได้"
+  },
+  "micTitle": {
+    "message": "อนุญาตให้ Hibi ใช้ไมโครโฟน"
+  },
+  "micIntro": {
+    "message": "Chrome จะถามเพียงครั้งเดียว Hibi จะฟังเฉพาะตอนที่ปุ่มไมโครโฟนในแผงเปิดอยู่"
+  },
+  "micAllow": {
+    "message": "อนุญาตไมโครโฟน"
+  },
+  "micDone": {
+    "message": "เรียบร้อย ปิดแท็บนี้แล้วพูดกับ Hibi ในแผงได้เลย"
+  },
+  "micBlocked": {
+    "message": "ไมโครโฟนถูกบล็อก อนุญาตให้ Hibi ในการตั้งค่าเว็บไซต์ของ Chrome แล้วลองอีกครั้ง"
   }
 }
