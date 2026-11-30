@@ -13,6 +13,8 @@ import type { ObjectSchema } from './schema';
 import type { PanelInfo, Tool, ToolDef } from './types';
 import { canListen, canSpeak, hush, listen, speak } from './voice';
 import { webMCPTools } from './webmcp';
+import { listenDoorbell, type Doorbell, type DoorbellConfig } from './doorbell';
+import { insertFocused } from './dom';
 import { liveChat, personTool, stepEnd, stepLine, stepTarget, whenLiveChat } from './livechat';
 import type { AuditStep, Step } from './runner';
 
@@ -68,6 +70,7 @@ interface HandoffState {
   url: string;
   qr: string;
   after: number;
+  realtime?: DoorbellConfig;
 }
 
 function load<T>(k: string): T | null {
@@ -191,6 +194,7 @@ export class Secretary {
         },
         open: (open) => store(OPEN, open || null),
         handoff: (on) => (on ? this.startHandoff() : this.endHandoff()),
+        pair: (allow) => this.pairPhone(allow),
         person: () => this.handOver('', 'The person asked for a person'),
       },
     );
@@ -229,6 +233,9 @@ export class Secretary {
   private ho: HandoffState | null = null;
   private hoTimer = 0;
   private phone = false;
+  /** The phone that scanned and waits for approval ("" when none). */
+  private waitingPhone = '';
+  private bell: Doorbell | null = null;
   private queued: string[] = [];
 
   private person = false;
@@ -286,7 +293,7 @@ export class Secretary {
     if (!tr || !this.panel) return;
     try {
       const h = await tr.startHandoff();
-      this.followHandoff({ id: h.id, url: h.url, qr: h.qr, after: 0 });
+      this.followHandoff({ id: h.id, url: h.url, qr: h.qr, after: 0, realtime: h.realtime });
     } catch (err) {
       this.panel.note((err as Error).message, 'note');
     }
@@ -296,17 +303,47 @@ export class Secretary {
     const ho = this.ho;
     this.ho = null;
     this.phone = false;
+    this.waitingPhone = '';
+    this.bell?.close();
+    this.bell = null;
     clearTimeout(this.hoTimer);
     store(HANDOFF, null);
     this.panel?.showHandoff(null);
     if (ho) this.handoffs()?.endHandoff(ho.id).catch(() => undefined);
   }
 
-  /** Sends the panel to the phone and runs its commands, every 1.5 s. */
+  private async pairPhone(allow: boolean) {
+    const ho = this.ho;
+    const tr = this.handoffs();
+    if (!ho || !tr?.pairHandoff) return;
+    try {
+      await tr.pairHandoff(ho.id, allow);
+      this.waitingPhone = '';
+      if (!allow) return this.endHandoff();
+      this.phone = true;
+      this.panel?.showHandoff(ho, this.phone);
+    } catch (err) {
+      this.panel?.note((err as Error).message, 'note');
+    }
+  }
+
+  /**
+   * Sends the panel to the phone and runs its commands: every 1.5 s, or
+   * at once when the doorbell rings (then every 6 s as a fallback).
+   */
   private followHandoff(ho: HandoffState) {
     this.ho = ho;
     store(HANDOFF, ho);
-    this.panel?.showHandoff(ho, this.phone);
+    this.panel?.showHandoff(ho, this.phone, this.waitingPhone);
+    this.bell?.close();
+    this.bell = ho.realtime
+      ? listenDoorbell(ho.realtime, (r) => {
+          if (this.ho !== ho) return;
+          if (r.type === 'ended') return this.endHandoff();
+          clearTimeout(this.hoTimer);
+          this.hoTimer = window.setTimeout(tick, 50);
+        })
+      : null;
     const tick = async () => {
       const tr = this.handoffs();
       if (!tr || !this.panel || this.ho !== ho) return;
@@ -318,20 +355,28 @@ export class Secretary {
           this.command(c);
         }
         store(HANDOFF, ho);
-        if (out.phone !== this.phone) {
+        const waiting = out.pairing?.state === 'waiting' ? out.pairing.phone || '?' : '';
+        if (out.phone !== this.phone || waiting !== this.waitingPhone) {
           this.phone = out.phone;
-          this.panel.showHandoff(ho, this.phone);
+          this.waitingPhone = waiting;
+          this.panel.showHandoff(ho, this.phone, this.waitingPhone);
         }
       } catch (err) {
         if (err instanceof SecretaryError && err.status === 404) return this.endHandoff();
       }
-      this.hoTimer = window.setTimeout(tick, 1500);
+      clearTimeout(this.hoTimer);
+      this.hoTimer = window.setTimeout(tick, this.bell?.live ? 6000 : 1500);
     };
     tick().catch(() => undefined);
   }
 
   private command(c: HandoffCommand) {
     if (c.type === 'stop') this.abort?.abort();
+    else if (c.type === 'insert' && c.text) {
+      // Dictation from the phone: typed into the field chosen here, never submitted.
+      const res = insertFocused(c.text);
+      if (res !== 'ok') this.panel?.note(t(this.lang, res === 'none' ? 'insertNoField' : 'insertRefused'), 'note');
+    }
     else if (c.type === 'approve' || c.type === 'decline') this.panel?.answer(c.ref ?? '', c.type === 'approve');
     else if (c.type === 'ask' && c.text) {
       if (this.abort) this.queued.push(c.text);

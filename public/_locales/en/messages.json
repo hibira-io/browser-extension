@@ -274,5 +274,32 @@
   },
   "micBlocked": {
     "message": "The microphone is blocked. Allow it for Hibi in Chrome's site settings, then try again."
+  },
+  "phoneStart": {
+    "message": "Continue on your phone"
+  },
+  "phoneScanTitle": {
+    "message": "Scan with your phone's camera"
+  },
+  "phoneScanHint": {
+    "message": "Follow Hibi and approve from your phone. The work keeps running here, so keep this panel open. The code works once, for 10 minutes."
+  },
+  "phoneWaiting": {
+    "message": "$1 wants to connect. Allow it only if it's your phone."
+  },
+  "phoneAllow": {
+    "message": "Allow"
+  },
+  "phoneDecline": {
+    "message": "Decline"
+  },
+  "phoneOn": {
+    "message": "Your phone is connected"
+  },
+  "phoneOnNamed": {
+    "message": "$1 is connected"
+  },
+  "phoneEnd": {
+    "message": "Disconnect phone"
   }
 }

@@ -274,5 +274,32 @@
   },
   "micBlocked": {
     "message": "マイクがブロックされています。Chrome のサイト設定で Hibi に許可してから、もう一度お試しください。"
+  },
+  "phoneStart": {
+    "message": "スマホで続ける"
+  },
+  "phoneScanTitle": {
+    "message": "スマホのカメラでスキャン"
+  },
+  "phoneScanHint": {
+    "message": "スマホで Hibi の進み具合を見て、承認できます。作業はこのパソコンで続くので、パネルは開いたままにしてください。このコードは 1 回だけ、10 分間有効です。"
+  },
+  "phoneWaiting": {
+    "message": "$1 が接続を求めています。ご自身のスマホの場合だけ許可してください。"
+  },
+  "phoneAllow": {
+    "message": "許可"
+  },
+  "phoneDecline": {
+    "message": "拒否"
+  },
+  "phoneOn": {
+    "message": "スマホと接続中"
+  },
+  "phoneOnNamed": {
+    "message": "$1 と接続中"
+  },
+  "phoneEnd": {
+    "message": "スマホとの接続を切る"
   }
 }

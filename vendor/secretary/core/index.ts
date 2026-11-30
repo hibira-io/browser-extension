@@ -7,7 +7,8 @@ export { Panel, type PanelOptions, type PanelEvents, type Theme, type Launcher }
 export { ask, resume, trimHistory, MAX_STEPS, type RunHooks, type RunState, type Step, type Transport, type TurnRequest } from './runner';
 export { builtinTools, customTool, toolSpecs, resultText } from './tools';
 export { authPage, decideClick, decideSelect, decideType, type Decision, type Target } from './policy';
-export { snapshot, find, click, type as typeInto, choose, settle, describe, formSummary, Refs } from './dom';
+export { snapshot, find, click, type as typeInto, choose, settle, describe, formSummary, insertFocused, Refs } from './dom';
+export { listenDoorbell, parseRing, type Doorbell, type DoorbellConfig, type Ring } from './doorbell';
 export { pickLang, STRINGS, type Lang } from './i18n';
 export { webMCPTools } from './webmcp';
 export type { FromSchema, JSONSchema, ObjectSchema } from './schema';

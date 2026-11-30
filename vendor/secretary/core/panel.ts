@@ -46,6 +46,8 @@ export interface PanelEvents {
   open: (open: boolean) => void;
   /** Start (true) or end (false) a hand-off to a phone. */
   handoff?: (on: boolean) => void;
+  /** Allow (true) or decline (false) the phone that scanned the code. */
+  pair?: (allow: boolean) => void;
   /** Hand the person to the team on Live Chat. */
   person?: () => void;
 }
@@ -66,6 +68,8 @@ export interface PanelSnapshot {
   busy: boolean;
   items: LogItem[];
   pending: { id: string; text: string; fields: string[] } | null;
+  /** What the computer can do for the phone beyond the basics ('insert': type dictation into the chosen field). */
+  caps?: string[];
 }
 
 const ICON = {
@@ -572,7 +576,7 @@ export class Panel {
       else if (el.classList.contains('note')) items.push({ k: 'note', text });
     }
     const p = this.pending;
-    return { name: this.o.name, avatar: this.o.avatar, lang: this.o.lang, busy: this.busy, items: items.slice(-60), pending: p && { id: p.id, text: p.text, fields: p.fields } };
+    return { name: this.o.name, avatar: this.o.avatar, lang: this.o.lang, busy: this.busy, items: items.slice(-60), pending: p && { id: p.id, text: p.text, fields: p.fields }, caps: ['insert'] };
   }
 
   /** Hides the launcher while another chat on the page is open over it. */
@@ -617,13 +621,23 @@ export class Panel {
   }
 
   /** Shows the QR code for the phone (or takes it away with null). */
-  showHandoff(h: { qr: string; url: string } | null, phone = false) {
+  showHandoff(h: { qr: string; url: string } | null, phone = false, waiting = '') {
     this.log.querySelector('.handoff')?.remove();
     this.phoneBtn?.classList.toggle('on', !!h);
     if (!h) return;
     const card = document.createElement('div');
     card.className = 'handoff';
-    if (phone) {
+    if (waiting) {
+      // A phone scanned the code: it sees nothing until it is allowed here.
+      card.innerHTML = '<b></b><div class="row" style="align-self:stretch"><button type="button" class="btn no"></button><button type="button" class="btn pri yes"></button></div><button type="button" class="lnk"></button>';
+      (card.querySelector('b') as HTMLElement).textContent = this.tr('phoneWaiting', { phone: waiting });
+      const yes = card.querySelector('.yes') as HTMLButtonElement;
+      const no = card.querySelector('.no') as HTMLButtonElement;
+      yes.textContent = this.tr('phoneAllow');
+      no.textContent = this.tr('phoneDecline');
+      yes.onclick = () => this.ev.pair?.(true);
+      no.onclick = () => this.ev.pair?.(false);
+    } else if (phone) {
       card.innerHTML = '<span class="hb-on"></span><span></span><button type="button" class="lnk"></button>';
       (card.children[1] as HTMLElement).textContent = this.tr('phoneOn');
     } else {

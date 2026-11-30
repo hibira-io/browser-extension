@@ -18,6 +18,8 @@ import { granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 import { BrowserSpeech } from '../../vendor/secretary/core/speech';
 import { insertIntoPage } from '../chrome/dictate';
 import { Voice, type VoicePrefs } from './voice';
+import { Phone, snapshotOf, type PhoneState } from './phone';
+import type { HandoffCommand } from '../../vendor/secretary/core/api';
 
 const t = (key: string, ...subs: string[]): string => chrome.i18n.getMessage(key, subs) || key;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -84,6 +86,7 @@ async function refresh(): Promise<void> {
   siteLabel.textContent = origin ? new URL(url).host : '';
   const session = await currentSession();
   renderAccount(session?.email ?? null);
+  phoneBtn.hidden = !session && !phone.active;
   gate.replaceChildren();
   gate.hidden = true;
   form.hidden = true;
@@ -249,6 +252,9 @@ function ask(card: HTMLElement, yes: string, no: string): Promise<boolean> {
   });
 }
 
+// The approval waiting now, for the phone (phone.ts).
+let pendingApproval: { id: string; text: string; fields: string[]; card: HTMLElement } | null = null;
+
 function approvalCard(summary: Summary): Promise<boolean> {
   const card = document.createElement('div');
   card.className = 'msg approval';
@@ -265,7 +271,10 @@ function approvalCard(summary: Summary): Promise<boolean> {
     card.append(ul);
   }
   log.append(card);
-  return ask(card, t('approve'), t('decline'));
+  pendingApproval = { id: waitingStep || `approval-${Date.now()}`, text: summary.text, fields: summary.fields ?? [], card };
+  return ask(card, t('approve'), t('decline')).finally(() => {
+    pendingApproval = null;
+  });
 }
 
 const stepLines = new Map<string, HTMLElement>();
@@ -489,6 +498,42 @@ const voice = new Voice({
   load: async () => ((await chrome.storage.local.get('voice')).voice ?? {}) as Partial<VoicePrefs>,
   save: (p) => chrome.storage.local.set({ voice: p }),
 });
+// Continue on the phone (phone.ts).
+const INSERT_NOTE: Record<string, string> = { none: 'dictNoField', private: 'dictPrivate', signin: 'dictSignin', off: 'dictSiteOff' };
+function phoneCommand(c: HandoffCommand): void {
+  if (c.type === 'stop') running?.abort();
+  else if (c.type === 'approve' || c.type === 'decline') {
+    if (!pendingApproval || pendingApproval.id !== c.ref) return;
+    const sel = c.type === 'approve' ? '.row button.primary' : '.row button:not(.primary)';
+    (pendingApproval.card.querySelector(sel) as HTMLButtonElement | null)?.click();
+  } else if (c.type === 'ask' && c.text) {
+    input.value = c.text;
+    if (!running) void run();
+  } else if (c.type === 'insert' && c.text) {
+    const text = c.text;
+    void (tab?.id && tab.url ? insertIntoPage(tab.id, tab.url, text) : Promise.resolve('none' as const)).then((res) => {
+      if (res !== 'ok') say('note', t(INSERT_NOTE[res] ?? 'dictNoField'));
+    });
+  }
+}
+const phoneBtn = $<HTMLButtonElement>('phoneBtn');
+const phone = new Phone({
+  t,
+  transport,
+  mount: $('phone'),
+  button: phoneBtn,
+  snapshot: () =>
+    snapshotOf(log, {
+      busy: running !== null,
+      lang: chrome.i18n.getUILanguage(),
+      pending: pendingApproval && { id: pendingApproval.id, text: pendingApproval.text, fields: pendingApproval.fields },
+    }),
+  run: phoneCommand,
+  load: async () => ((await chrome.storage.session.get('phone')).phone ?? null) as PhoneState | null,
+  save: (p) => chrome.storage.session.set({ phone: p }),
+});
+new MutationObserver(() => phone.nudge()).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state', 'class'] });
+
 // Leaving the tab ends listening, keeping what was said.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && voice.listening) voice.stop();

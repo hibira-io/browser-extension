@@ -137,6 +137,23 @@ const assert = (ok, msg) => {
   assert(!(await panel.$('.msg.approval:not(.approved)')), 'nothing sent or submitted by voice translation');
   await shot(`6-voice-translate-${tag}`);
 
+  // Continue on the phone: a code, a phone asks, the person allows it.
+  const demo = `http://localhost:${process.env.PORT ?? 5174}`;
+  await panel.click('#phoneBtn');
+  await panel.waitForSelector('#phone:not([hidden]) img');
+  await shot(`7-phone-code-${tag}`);
+  await fetch(`${demo}/demo/phone/claim`);
+  await panel.waitForSelector('#phone .row button.primary', { timeout: 10000 });
+  assert((await panel.textContent('#phone strong')).includes('iPhone'), 'names the phone asking to connect');
+  await shot(`7-phone-allow-${tag}`);
+  await panel.click('#phone .row button.primary');
+  await panel.waitForSelector('#phone.on', { timeout: 10000 });
+  const seen = await (await fetch(`${demo}/demo/phone/state`)).json();
+  assert(seen.state?.items?.some((i) => i.k === 'me'), 'the phone gets the conversation');
+  assert(seen.state?.caps?.includes('insert'), 'the phone may dictate into the page');
+  await panel.click('#phone button.link');
+  await panel.waitForSelector('#phone', { state: 'hidden' });
+
   // Sign-in pages are left alone.
   await ctx.close();
   console.log('e2e passed', tag);

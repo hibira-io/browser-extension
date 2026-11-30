@@ -274,5 +274,32 @@
   },
   "micBlocked": {
     "message": "麦克风已被屏蔽。请在 Chrome 的网站设置中允许 Hibi 使用，然后再试一次。"
+  },
+  "phoneStart": {
+    "message": "用手机继续"
+  },
+  "phoneScanTitle": {
+    "message": "用手机相机扫描"
+  },
+  "phoneScanHint": {
+    "message": "在手机上查看 Hibi 的进度并同意操作。工作仍在这台电脑上进行，请保持侧边栏打开。这个二维码只能用一次，10 分钟内有效。"
+  },
+  "phoneWaiting": {
+    "message": "$1 想要连接。只有是你自己的手机才允许。"
+  },
+  "phoneAllow": {
+    "message": "允许"
+  },
+  "phoneDecline": {
+    "message": "拒绝"
+  },
+  "phoneOn": {
+    "message": "手机已连接"
+  },
+  "phoneOnNamed": {
+    "message": "$1 已连接"
+  },
+  "phoneEnd": {
+    "message": "断开手机连接"
   }
 }

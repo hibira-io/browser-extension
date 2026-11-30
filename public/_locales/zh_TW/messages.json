@@ -274,5 +274,32 @@
   },
   "micBlocked": {
     "message": "麥克風被封鎖了。請到 Chrome 的網站設定允許 Hibi 使用，再試一次。"
+  },
+  "phoneStart": {
+    "message": "用手機繼續"
+  },
+  "phoneScanTitle": {
+    "message": "用手機相機掃描"
+  },
+  "phoneScanHint": {
+    "message": "在手機上看 Hibi 的進度、按同意。工作還是在這台電腦上跑，所以側邊欄請保持開著。這個 QR 碼只能用一次，10 分鐘內有效。"
+  },
+  "phoneWaiting": {
+    "message": "$1 想連線。只有是你自己的手機才允許。"
+  },
+  "phoneAllow": {
+    "message": "允許"
+  },
+  "phoneDecline": {
+    "message": "拒絕"
+  },
+  "phoneOn": {
+    "message": "手機已連線"
+  },
+  "phoneOnNamed": {
+    "message": "$1 已連線"
+  },
+  "phoneEnd": {
+    "message": "中斷手機連線"
   }
 }

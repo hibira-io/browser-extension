@@ -610,3 +610,42 @@ export function verifyPage(e: Expectation, el: Element | null): { ok: boolean; e
   if (!evidence.length) return { ok: false, evidence: ['nothing to check: give text, absent_text, url_contains or ref with ref_value'] };
   return { ok, evidence };
 }
+
+/**
+ * Types dictated or translated text into the field that has focus, only
+ * when the person pressed a button for it. It never presses Enter or
+ * submits, and refuses sign-in pages and password, card and one-time-code
+ * fields. It uses nothing from outside its body, so the extension can
+ * inject it into a tab on its own (chrome.scripting).
+ */
+export function insertFocused(text: string): 'ok' | 'none' | 'private' | 'signin' {
+  // Sign-in pages are the person's (policy.authPage, kept short here).
+  if (document.querySelector('input[type="password"]') || /\/(login|log-in|signin|sign-in|sign_in|signup|sign-up|register|password|forgot|2fa|otp|auth)(\/|$)/i.test(location.pathname)) return 'signin';
+  let el = document.activeElement as HTMLElement | null;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement;
+  if (!el || el === document.body || el.tagName === 'IFRAME') return 'none';
+  const auto = (el.getAttribute('autocomplete') ?? '').toLowerCase();
+  if (/(^|\s)(cc-|one-time-code|current-password|new-password)/.test(auto)) return 'private';
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (el instanceof HTMLInputElement) {
+      const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+      if (type === 'password') return 'private';
+      if (!['text', 'search', 'email', 'url', 'tel'].includes(type)) return 'none';
+    }
+    if (el.readOnly || el.disabled) return 'none';
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    el.setRangeText(text, start, end, 'end');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return 'ok';
+  }
+  if (el.isContentEditable) {
+    // execCommand keeps the page's own undo and editors' listeners working.
+    if (document.execCommand('insertText', false, text)) return 'ok';
+    el.append(document.createTextNode(text));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    return 'ok';
+  }
+  return 'none';
+}

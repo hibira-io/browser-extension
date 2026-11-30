@@ -274,5 +274,32 @@
   },
   "micBlocked": {
     "message": "Micrô đang bị chặn. Hãy cho phép Hibi trong cài đặt trang web của Chrome, rồi thử lại."
+  },
+  "phoneStart": {
+    "message": "Tiếp tục trên điện thoại"
+  },
+  "phoneScanTitle": {
+    "message": "Quét bằng camera điện thoại"
+  },
+  "phoneScanHint": {
+    "message": "Theo dõi Hibi và duyệt ngay trên điện thoại. Công việc vẫn chạy ở máy tính này, nên hãy để bảng bên mở. Mã chỉ dùng được một lần, trong 10 phút."
+  },
+  "phoneWaiting": {
+    "message": "$1 muốn kết nối. Chỉ cho phép nếu đó là điện thoại của bạn."
+  },
+  "phoneAllow": {
+    "message": "Cho phép"
+  },
+  "phoneDecline": {
+    "message": "Từ chối"
+  },
+  "phoneOn": {
+    "message": "Điện thoại đã kết nối"
+  },
+  "phoneOnNamed": {
+    "message": "$1 đã kết nối"
+  },
+  "phoneEnd": {
+    "message": "Ngắt kết nối điện thoại"
   }
 }

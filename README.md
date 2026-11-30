@@ -7,6 +7,7 @@ Hibi in Chrome's side panel: hand repetitive web chores to Hibi on any site, wit
 - **Asks before it submits.** A save, send, pay or delete is filled in and then waits for your Approve.
 - **Never on sign-in pages.** Sign-in, sign-up and robot-check pages are yours. Hibi never reads or types passwords, card numbers or one-time codes.
 - **Talk instead of typing.** Hold the mic button to talk, or click it to start and stop; "Keep listening" carries on across pauses. Three modes: *Command* sends what you said to Hibi, *Dictation* keeps it in a card until you insert it into the page field you clicked, and *Translate* translates each finished sentence (zh-TW, zh-CN, en, ja, ko) for you to copy, insert or send. Insert only types; nothing is submitted by voice. Speech uses Chrome's own recognition; translation goes through Hibira (`POST /secretary/v1/translate`). A side panel can't show Chrome's microphone prompt, so the first time Hibi opens `mic.html` in a tab to ask once.
+- **Continue on your phone.** The phone button shows a QR code that works once, for one phone, for 10 minutes. The phone that scans it asks to connect, and sees nothing until you press Allow in the panel. Then it follows the task and can send instructions, approvals, Stop, and dictation that Hibi types into the field you clicked here (never submitted). The work keeps running in this browser; while the panel is closed, the phone shows Hibi as paused. Either side can disconnect at any time. Updates arrive over Hibira Realtime (content-free notifications), with polling as the fallback.
 - **Plain pricing.** 50 free tasks a month with a Hibira account. One task is one request.
 
 ## Develop
@@ -54,4 +55,4 @@ Bump `version` in `package.json` and `public/manifest.json`, then publish a GitH
 
 ## 中文摘要
 
-Hibi 的 Chrome 擴充功能：在側邊欄把重複的網頁雜事交給 Hibi。安裝時不要求任何網站權限，第一次在網站上使用時 Chrome 問一次（之後所有網站都能用，可單獨關掉某個網站）；可以用語音下指令、聽寫到網頁欄位或即時翻譯（插入只會打字，不會送出）；一般操作（選單、分頁、搜尋、篩選、輸入、換頁）直接執行，送出、儲存、付款、刪除會先填好再等使用者同意；登入、註冊、機器人驗證頁完全不碰，也不讀寫密碼、卡號、驗證碼。每個 Hibira 帳號每月 50 個免費任務。`npm run build` 建置，共用 SDK 核心（`vendor/`，由 `scripts/sync-core.sh` 從 pusher-server 同步），`demo/` 是本機 demo（虛構商店後台＋腳本化 API，不碰正式環境），`e2e/run.cjs` 跑端對端測試並產生商店截圖。發布：更新兩處版本號後建立 GitHub Release，CI 產生上架用 zip。
+Hibi 的 Chrome 擴充功能：在側邊欄把重複的網頁雜事交給 Hibi。安裝時不要求任何網站權限，第一次在網站上使用時 Chrome 問一次（之後所有網站都能用，可單獨關掉某個網站）；可以用語音下指令、聽寫到網頁欄位或即時翻譯（插入只會打字，不會送出）；可以掃 QR 碼用手機繼續（一次性、需在電腦上允許，電腦關掉面板時手機顯示暫停）；一般操作（選單、分頁、搜尋、篩選、輸入、換頁）直接執行，送出、儲存、付款、刪除會先填好再等使用者同意；登入、註冊、機器人驗證頁完全不碰，也不讀寫密碼、卡號、驗證碼。每個 Hibira 帳號每月 50 個免費任務。`npm run build` 建置，共用 SDK 核心（`vendor/`，由 `scripts/sync-core.sh` 從 pusher-server 同步），`demo/` 是本機 demo（虛構商店後台＋腳本化 API，不碰正式環境），`e2e/run.cjs` 跑端對端測試並產生商店截圖。發布：更新兩處版本號後建立 GitHub Release，CI 產生上架用 zip。
