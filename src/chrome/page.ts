@@ -75,19 +75,23 @@ export class ExtensionPage implements PageAdapter {
 
   private async call<T>(method: PageMethod, ...args: unknown[]): Promise<T> {
     const writes = ["click", "navigate", "back", "type", "choose", "doubleClick", "pressKey"].includes(method);
-    if (writes && this.uncertain) throw new Error("Action outcome unknown. Inspect the page before requesting another action.");
+    if (writes && this.uncertain) throw new Error("Blocked: an earlier action's outcome unknown, so no more actions until the person sends a new message. Don't try other actions; tell the person what you did and ask them to check the page.");
     await this.ready();
     // Messages are JSON: a trailing undefined would arrive as null and
     // replace the method's default.
     while (args.length && args[args.length - 1] === undefined) args.pop();
     const msg: PageCall = { hibi: 'page', method, args };
+    const before = this.current.url;
     let reply: PageReply | undefined;
     try {
       reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
     } catch (e) {
       if (!writes) throw e;
+      // A link or button that loads a new page takes the content script
+      // with it before it can answer: the action worked.
+      if (await this.loadedNewPage(before)) return undefined as T;
       this.uncertain = true;
-      throw new Error('Action outcome unknown. Read the page to verify the result.');
+      throw new Error("Action outcome unknown. Read the page to see what happened; no more actions are possible until the person sends a new message.");
     }
     if (!reply && writes) this.uncertain = true;
     if (!reply) throw new Error('the page did not answer; read the page again');
@@ -97,6 +101,20 @@ export class ExtensionPage implements PageAdapter {
       await this.refresh();
     }
     return reply.value as T;
+  }
+
+  /** Whether the tab started loading a page since the action (before is
+   *  the URL it was on); if so, waits for it and checks it is still the
+   *  task's site. */
+  private async loadedNewPage(before: string): Promise<boolean> {
+    const tab = await chrome.tabs.get(this.tabId).catch(() => null);
+    if (!tab || (tab.status !== 'loading' && (tab.url ?? '') === before)) return false;
+    await settleLoad(this.tabId);
+    await this.refresh();
+    if (originPattern(this.current.url) !== this.origin) {
+      throw new SiteChangedError(`that opened ${new URL(this.current.url).host}, another site; Hibi works on one site at a time, so stop and tell the person`);
+    }
+    return true;
   }
 
   read(max?: number) { return this.call<string>('read', max); }
