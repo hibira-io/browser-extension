@@ -29,8 +29,7 @@
     "activeTab",
     "scripting",
     "storage",
-    "identity",
-    "contextMenus"
+    "identity"
   ],
   "optional_host_permissions": [
     "https://*/*",

@@ -45,7 +45,7 @@
     "message": "Sign out"
   },
   "hello": {
-    "message": "Hi, I'm Hibi. Tell me what to do on $1. I leave sign-in pages and robot checks to you, and I ask before anything is submitted."
+    "message": "Hi, I'm Hibi. Tell me what to do on $1."
   },
   "approve": {
     "message": "Approve"
@@ -71,11 +71,8 @@
   "allowanceUsed": {
     "message": "You have used this month's tasks. Open Plan and usage to add more."
   },
-  "useOnSite": {
-    "message": "Use Hibi on this site"
-  },
   "needInvoke": {
-    "message": "To use Hibi on this tab, click the Hibi button in the toolbar, press Alt+Shift+H, or right-click the page and choose \"Use Hibi on this site\"."
+    "message": "To use Hibi on this tab, click the Hibi button in the toolbar or press Alt+Shift+H."
   },
   "actRead": {
     "message": "Read the page"

@@ -45,7 +45,7 @@
     "message": "Đăng xuất"
   },
   "hello": {
-    "message": "Chào bạn, mình là Hibi. Cho mình biết cần làm gì trên $1. Trang đăng nhập và bước xác minh robot mình để bạn tự làm, và mình luôn hỏi trước khi gửi."
+    "message": "Chào bạn, mình là Hibi. Cho mình biết cần làm gì trên $1."
   },
   "approve": {
     "message": "Duyệt"
@@ -71,11 +71,8 @@
   "allowanceUsed": {
     "message": "Bạn đã dùng hết tác vụ của tháng này. Mở \"Gói và mức dùng\" để thêm."
   },
-  "useOnSite": {
-    "message": "Dùng Hibi trên trang này"
-  },
   "needInvoke": {
-    "message": "Để dùng Hibi trong thẻ này, bấm nút Hibi trên thanh công cụ, nhấn Alt+Shift+H, hoặc nhấp chuột phải vào trang và chọn \"Dùng Hibi trên trang này\"."
+    "message": "Để dùng Hibi trong thẻ này, bấm nút Hibi trên thanh công cụ hoặc nhấn Alt+Shift+H."
   },
   "actRead": {
     "message": "Đọc trang"

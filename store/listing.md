@@ -41,11 +41,10 @@ Hibi carries out web chores the user asks for in the side panel, by typing or by
 | Permission | Justification |
 |---|---|
 | sidePanel | Hibi's conversation and approval cards are shown in Chrome's side panel. |
-| activeTab | When the user clicks the toolbar button, presses the shortcut or picks "Use Hibi on this site", the panel learns which site the tab is on so it can offer to turn Hibi on there. |
+| activeTab | When the user clicks the toolbar button or presses the shortcut, the panel learns which site the tab is on so it can offer to turn Hibi on there. |
 | scripting | Injects Hibi's page tools (read the page, click, type, select, scroll) into the active tab, only on websites the user allowed and has not turned off. |
 | storage | Keeps the user's sign-in session, voice settings and the sites they turned Hibi off for on this device, and the current phone hand-off for the browser session. |
 | identity | Signs the user in to their Hibira account (Sign in with Hibira, OAuth with PKCE) with launchWebAuthFlow. |
-| contextMenus | Adds "Use Hibi on this site" to the page's right-click menu. |
 | Host permissions (optional) | None at install. The first time the user asks Hibi to work on a site, Chrome asks once for access to websites (https and http), so Hibi can read and act on the pages the user asks it to. The user can turn Hibi off for any site from the panel, and revoke access in Chrome's extension settings. Hibi acts only in the tab where the user gave it a task. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the server returns data only.)

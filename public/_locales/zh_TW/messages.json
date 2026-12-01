@@ -45,7 +45,7 @@
     "message": "登出"
   },
   "hello": {
-    "message": "嗨，我是 Hibi。告訴我要在 $1 做什麼。登入頁和機器人驗證由你自己來，送出前我一定先問你。"
+    "message": "嗨，我是 Hibi。告訴我要在 $1 做什麼。"
   },
   "approve": {
     "message": "同意"
@@ -71,11 +71,8 @@
   "allowanceUsed": {
     "message": "本月任務已用完，到「方案與用量」加購。"
   },
-  "useOnSite": {
-    "message": "在此網站使用 Hibi"
-  },
   "needInvoke": {
-    "message": "要在這個分頁使用 Hibi，請點工具列的 Hibi 按鈕、按 Alt+Shift+H，或在頁面按右鍵選「在此網站使用 Hibi」。"
+    "message": "要在這個分頁使用 Hibi，請點工具列的 Hibi 按鈕，或按 Alt+Shift+H。"
   },
   "actRead": {
     "message": "讀取頁面"
