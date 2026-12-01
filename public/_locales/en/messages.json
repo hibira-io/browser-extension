@@ -45,7 +45,7 @@
     "message": "Sign out"
   },
   "hello": {
-    "message": "Hi, I'm Hibi. Tell me what to do on $1. I leave sign-in pages and robot checks to you, and I ask before anything is submitted."
+    "message": "Hi, I'm Hibi. Tell me what to do on $1."
   },
   "approve": {
     "message": "Approve"

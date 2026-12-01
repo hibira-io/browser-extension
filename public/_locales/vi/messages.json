@@ -45,7 +45,7 @@
     "message": "Đăng xuất"
   },
   "hello": {
-    "message": "Chào bạn, mình là Hibi. Cho mình biết cần làm gì trên $1. Trang đăng nhập và bước xác minh robot mình để bạn tự làm, và mình luôn hỏi trước khi gửi."
+    "message": "Chào bạn, mình là Hibi. Cho mình biết cần làm gì trên $1."
   },
   "approve": {
     "message": "Duyệt"

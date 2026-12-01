@@ -45,7 +45,7 @@
     "message": "登出"
   },
   "hello": {
-    "message": "嗨，我是 Hibi。告訴我要在 $1 做什麼。登入頁和機器人驗證由你自己來，送出前我一定先問你。"
+    "message": "嗨，我是 Hibi。告訴我要在 $1 做什麼。"
   },
   "approve": {
     "message": "同意"
