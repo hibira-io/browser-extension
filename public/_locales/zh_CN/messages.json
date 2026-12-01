@@ -71,8 +71,8 @@
   "allowanceUsed": {
     "message": "本月任务已用完，到「方案与用量」加购。"
   },
-  "needInvoke": {
-    "message": "要在这个标签页使用 Hibi，请点工具栏的 Hibi 按钮，或按 Alt+Shift+H。"
+  "allSitesFirst": {
+    "message": "让 Hibi 在网站上帮你做事。Chrome 只会问一次，之后所有网站都能用，也可以针对个别网站关掉。"
   },
   "actRead": {
     "message": "读取页面"

@@ -71,8 +71,8 @@
   "allowanceUsed": {
     "message": "今月のタスクを使い切りました。「プランと使用量」から追加できます。"
   },
-  "needInvoke": {
-    "message": "このタブで Hibi を使うには、ツールバーの Hibi ボタンをクリックするか、Alt+Shift+H を押してください。"
+  "allSitesFirst": {
+    "message": "Hibi にウェブサイトでの作業を任せましょう。Chrome の確認は一度だけで、どのサイトでも使えます。サイトごとにオフにもできます。"
   },
   "actRead": {
     "message": "ページを読み取りました"

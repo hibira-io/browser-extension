@@ -14,7 +14,7 @@ import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/f
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
 import { tabTools } from '../chrome/tabTools';
-import { granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
+import { ALL_SITES, granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 import { BrowserSpeech } from '../../vendor/secretary/core/speech';
 import { insertIntoPage } from '../chrome/dictate';
 import { Voice, type VoicePrefs } from './voice';
@@ -91,7 +91,13 @@ async function refresh(): Promise<void> {
   gate.hidden = true;
   form.hidden = true;
   if (!session) return showGate(t('signInIntro'), t('signIn'), onSignIn);
-  if (tab && tab.url === undefined) return showGate(t('needInvoke'));
+  // Chrome hides the tab's address until Hibi may use the site. Before the
+  // one-time websites grant, ask for it here; after it, a hidden address is a
+  // page Hibi can't work on (chrome://, the Web Store).
+  if (tab && tab.url === undefined) {
+    if (await chrome.permissions.contains({ origins: ALL_SITES })) return showGate(t('unsupportedPage'));
+    return showGate(t('allSitesFirst'), t('allowSites'), onAllowSites);
+  }
   if (!origin) return showGate(t('unsupportedPage'));
   if (!(await granted(url))) {
     return showGate(t('allSitesIntro', new URL(url).host), t('allowSites'), onTurnOn);
@@ -203,6 +209,11 @@ async function onSignIn(): Promise<void> {
 
 async function onTurnOn(): Promise<void> {
   if (tab?.url) await turnOn(tab.url);
+  await refresh();
+}
+
+async function onAllowSites(): Promise<void> {
+  await chrome.permissions.request({ origins: ALL_SITES }).catch(() => false);
   await refresh();
 }
 

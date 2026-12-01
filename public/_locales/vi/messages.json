@@ -71,8 +71,8 @@
   "allowanceUsed": {
     "message": "Bạn đã dùng hết tác vụ của tháng này. Mở \"Gói và mức dùng\" để thêm."
   },
-  "needInvoke": {
-    "message": "Để dùng Hibi trong thẻ này, bấm nút Hibi trên thanh công cụ hoặc nhấn Alt+Shift+H."
+  "allSitesFirst": {
+    "message": "Để Hibi làm việc trên các trang web giúp bạn. Chrome chỉ hỏi một lần, sau đó Hibi dùng được trên mọi trang, và bạn có thể tắt cho từng trang."
   },
   "actRead": {
     "message": "Đọc trang"

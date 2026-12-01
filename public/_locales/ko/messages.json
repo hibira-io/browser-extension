@@ -71,8 +71,8 @@
   "allowanceUsed": {
     "message": "이번 달 작업을 모두 사용했습니다. 플랜 및 사용량에서 추가하세요."
   },
-  "needInvoke": {
-    "message": "이 탭에서 Hibi를 쓰려면 도구 모음의 Hibi 버튼을 누르거나 Alt+Shift+H를 누르세요."
+  "allSitesFirst": {
+    "message": "Hibi가 웹사이트에서 일을 도와드릴게요. Chrome이 한 번만 묻고 나면 어느 사이트에서나 쓸 수 있고, 사이트별로 끌 수도 있어요."
   },
   "actRead": {
     "message": "페이지 읽음"
