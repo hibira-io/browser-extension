@@ -71,8 +71,8 @@
   "allowanceUsed": {
     "message": "You have used this month's tasks. Open Plan and usage to add more."
   },
-  "needInvoke": {
-    "message": "To use Hibi on this tab, click the Hibi button in the toolbar or press Alt+Shift+H."
+  "allSitesFirst": {
+    "message": "Let Hibi work on websites for you. Chrome asks once, then Hibi can help on any site, and you can turn it off for any site."
   },
   "actRead": {
     "message": "Read the page"
