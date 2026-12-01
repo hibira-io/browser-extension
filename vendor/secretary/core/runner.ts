@@ -43,6 +43,12 @@ export type TaskState = 'planning' | 'executing' | 'waiting_approval' | 'complet
 /** Identical calls in a row that are refused as repeats (the model is stuck). */
 export const MAX_REPEATS = 3;
 
+/**
+ * Times the same action may fail in one question before it is refused,
+ * even with page reads in between (click, fail, read, click, fail, read…).
+ */
+export const MAX_FAILURES = 2;
+
 export type StepState = 'running' | 'waiting' | 'done' | 'failed' | 'declined' | 'refused';
 
 export interface Step {
@@ -163,6 +169,7 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
   const { signal } = h;
   let lastCall = '';
   let repeats = 0;
+  const failures = new Map<string, number>();
   let steps = 0;
   let decisions = carried ?? { approved: 0, declined: 0, auto: 0 };
   for (;;) {
@@ -212,6 +219,12 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
           results.push({ type: 'tool_result', tool_use_id: u.id, content: `Refused: this is the same ${tool.name} call ${repeats} times in a row. Read the page and try another way, or tell the person what is in the way.`, is_error: true });
           continue;
         }
+        const failed = tool.risk !== 'observe' ? (failures.get(key) ?? 0) : 0;
+        if (failed >= MAX_FAILURES) {
+          h.onStep({ ...step, state: 'refused', error: 'repeated' });
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: `Refused: this ${tool.name} call already failed ${failed} times. Don't try it again; tell the person what is in the way, or do something else.`, is_error: true });
+          continue;
+        }
         h.onStep(step);
         const check = tool.check ? await tool.check(input) : { kind: 'run' as const };
         if (check.kind === 'refuse') {
@@ -252,6 +265,10 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
         if ((err as Error).name === 'AbortError') throw err;
         content = 'Failed: ' + ((err as Error).message || String(err));
         isError = true;
+        if (tool && tool.risk !== 'observe') {
+          const key = callKey(tool.name, input);
+          failures.set(key, (failures.get(key) ?? 0) + 1);
+        }
         h.onStep({ ...step, state: 'failed', error: (err as Error).message });
       }
       results.push({ type: 'tool_result', tool_use_id: u.id, content, is_error: isError || undefined });
