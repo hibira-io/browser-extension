@@ -543,9 +543,6 @@ chrome.tabs.onActivated.addListener(() => void (running ? undefined : refresh())
 chrome.tabs.onUpdated.addListener((id, info) => {
   if (id === tab?.id && info.url && !running) void refresh();
 });
-chrome.runtime.onMessage.addListener((msg: { hibi?: string }) => {
-  if (msg.hibi === 'invoked' && !running) void refresh();
-});
 chrome.permissions.onAdded.addListener(() => void refresh());
 chrome.permissions.onRemoved.addListener(() => void refresh());
 void refresh();
