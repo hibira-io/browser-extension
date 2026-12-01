@@ -54,6 +54,28 @@ describe('ExtensionPage', () => {
     await page.choose('e2', 'a');
   });
 
+  it('counts a click that loads a new page as done', async () => {
+    const page = new ExtensionPage(1, 'https://shop.test/*');
+    await page.read();
+    vi.spyOn(chrome.tabs, 'sendMessage').mockImplementationOnce(async () => {
+      url = 'https://shop.test/billing';
+      throw new Error('The message port closed before a response was received.');
+    });
+    await expect(page.click('e1')).resolves.toBeUndefined();
+    expect(page.current.url).toBe('https://shop.test/billing');
+    await page.click('e2');
+  });
+
+  it('stops when a click lands on another site', async () => {
+    const page = new ExtensionPage(1, 'https://shop.test/*');
+    await page.read();
+    vi.spyOn(chrome.tabs, 'sendMessage').mockImplementationOnce(async () => {
+      url = 'https://billing.other.test/';
+      throw new Error('port closed');
+    });
+    await expect(page.click('e1')).rejects.toBeInstanceOf(SiteChangedError);
+  });
+
   it('covers every PageAdapter method', () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     for (const m of PAGE_METHODS) expect(typeof page[m]).toBe('function');
