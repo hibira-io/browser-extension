@@ -1,6 +1,6 @@
 {
   "name": "@hibira/browser-extension",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Hibi in your browser: repetitive web chores on any site, with your approval.",
   "license": "MIT",
