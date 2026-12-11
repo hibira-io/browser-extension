@@ -9,7 +9,7 @@ import { stepTarget } from '../../vendor/secretary/core/livechat';
 import type { AuditStep } from '../../vendor/secretary/core/runner';
 import type { Message, Summary, Tool, TurnResult } from '../../vendor/secretary/core/types';
 import { currentSession, signIn, signOut } from '../chrome/auth';
-import { BASE } from '../chrome/config';
+import { API, BASE } from '../chrome/config';
 import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/folder';
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
@@ -46,7 +46,7 @@ for (const [b, k] of [[folderBtn, 'chooseFolder'], [folderOff, 'forgetFolder']] 
   b.setAttribute('aria-label', t(k));
 }
 
-const transport = new HttpTransport(new URL('/secretary/v1', BASE).toString(), {
+const transport = new HttpTransport(new URL('/secretary/v1', API).toString(), {
   session: async () => {
     const s = await currentSession();
     if (!s) throw new SecretaryError(t('signInAgain'), 401, 'secretary_session');

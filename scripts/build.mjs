@@ -5,6 +5,8 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 const watch = process.argv.includes('--watch');
 const base = process.env.HIBIRA_BASE ?? 'https://hibira.io';
+// Hibi's API: api.hibira.io, or the same server as HIBIRA_BASE for local builds.
+const api = process.env.HIBIRA_API ?? (process.env.HIBIRA_BASE ? base : 'https://api.hibira.io');
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
 cpSync('public', 'dist', { recursive: true });
@@ -33,7 +35,7 @@ const opts = {
   outdir: 'dist',
   minify: !watch,
   legalComments: 'none',
-  define: { __HIBIRA_BASE__: JSON.stringify(base), __DEMO__: String(Boolean(process.env.HIBIRA_DEMO)) },
+  define: { __HIBIRA_BASE__: JSON.stringify(base), __HIBIRA_API__: JSON.stringify(api), __DEMO__: String(Boolean(process.env.HIBIRA_DEMO)) },
 };
 // The content script is injected as a classic script.
 const content = { ...opts, entryPoints: { content: 'src/content/main.ts' }, format: 'iife' };

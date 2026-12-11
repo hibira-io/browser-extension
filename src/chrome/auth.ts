@@ -7,7 +7,7 @@
 // hibira.io treats this client as its own (billing.ExtensionClient in
 // pusher-server): the client ID below must stay byte-for-byte the same.
 
-import { BASE } from './config';
+import { API, BASE } from './config';
 
 const KEY = 'hibiSession';
 const CLIENT_NAME = 'Hibi for Chrome';
@@ -65,7 +65,7 @@ export async function signIn(interactive = true): Promise<Session> {
   const grant = (await tok.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
   if (!tok.ok || !grant.access_token) throw new Error(grant.error_description || chrome.i18n.getMessage('signInFailed'));
 
-  const res = await fetch(new URL('/secretary/v1/extension/session', BASE), {
+  const res = await fetch(new URL('/secretary/v1/extension/session', API), {
     method: 'POST',
     headers: { Authorization: `Bearer ${grant.access_token}` },
   });
