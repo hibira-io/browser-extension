@@ -1,0 +1,87 @@
+# Uploads a release's store zip to the Chrome Web Store and submits it for
+# review, through the Chrome Web Store API v2. It runs after the release
+# workflow has attached the zip, or by hand for an existing release.
+#
+# No secret is stored: GitHub signs in to Google Cloud with Workload Identity
+# Federation and acts as a service account that the publisher added in the
+# Developer Dashboard (Account > Service account). Set these repository
+# variables (not secrets):
+#   CWS_PUBLISHER_ID     the publisher ID (Dashboard > Publisher > Settings)
+#   CWS_ITEM_ID          the item's extension ID
+#   GCP_WIF_PROVIDER     projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT  the service account's email
+# Until CWS_PUBLISHER_ID is set, the job does nothing.
+name: webstore
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload (for example v0.4.0)
+        required: true
+      publish:
+        description: Submit for review after the upload
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: webstore
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: ${{ vars.CWS_PUBLISHER_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Which release
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          tag="${INPUT_TAG:-$RUN_TAG}"
+          case "$tag" in v[0-9]*) ;; *) echo "not a release tag: $tag"; exit 1;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Download the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p 'hibi-extension-*.zip' -O hibi.zip
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+      - name: Upload and submit
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PUB: ${{ vars.CWS_PUBLISHER_ID }}
+          ITEM: ${{ vars.CWS_ITEM_ID }}
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        run: |
+          set -euo pipefail
+          api=https://chromewebstore.googleapis.com
+          item="publishers/$PUB/items/$ITEM"
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/zip' --data-binary @hibi.zip \
+            "$api/upload/v2/$item:upload" | tee upload.json
+          state="$(jq -r '.uploadState // ""' upload.json)"
+          for _ in $(seq 1 30); do
+            [ "$state" = IN_PROGRESS ] || break
+            sleep 10
+            state="$(curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" "$api/v2/$item:fetchStatus" | tee status.json | jq -r '.lastAsyncUploadState // .uploadState // ""')"
+          done
+          if [ "$state" != SUCCEEDED ]; then echo "upload state: $state"; exit 1; fi
+          if [ "$PUBLISH" = true ]; then
+            curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" "$api/v2/$item:publish"
+            echo
+          fi
+          curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" "$api/v2/$item:fetchStatus"
