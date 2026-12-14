@@ -62,6 +62,8 @@ describe('tab tools', () => {
     { id: 1, url: 'https://shop.test/orders', title: 'Orders', active: true, status: 'complete' },
     { id: 2, url: 'https://shop.test/orders/2', title: 'Order 2', active: false, status: 'complete' },
     { id: 3, url: undefined, title: undefined, active: false, status: 'complete' },
+    { id: 4, url: 'https://docs.other.test/help', title: 'Help', active: false, status: 'complete' },
+    { id: 5, url: 'https://off.test/', title: 'Off', active: false, status: 'complete' },
   ];
   let removed: number[] = [];
   beforeEach(() => {
@@ -77,24 +79,31 @@ describe('tab tools', () => {
       },
       scripting: { executeScript: async () => [] },
       permissions: { contains: async () => true },
-      storage: { local: { get: async () => ({}) } },
+      storage: { local: { get: async () => ({ hibiOffSites: ['https://off.test/*'] }) } },
       i18n: { getMessage: () => '' },
     });
   });
 
-  it('lists this site tabs and hides other sites', async () => {
+  it('lists tabs on every website Hibi may work on, and hides the rest', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     const rows = await listTabs(page);
     expect(rows[0]).toMatchObject({ tab_id: 1, task: true, title: 'Orders' });
-    expect(rows[2]).toEqual({ tab_id: 3, active: false, task: false, other_site: true });
+    expect(rows[2]).toEqual({ tab_id: 3, active: false, task: false, off_limits: true });
+    expect(rows[3]).toMatchObject({ tab_id: 4, title: 'Help', url: 'https://docs.other.test/help' });
+    expect(rows[4]).toEqual({ tab_id: 5, active: false, task: false, off_limits: true });
   });
 
-  it('switches only to tabs on the same site', async () => {
+  it('switches to tabs on other websites, but not to pages it cannot work on', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     const sw = tabTools(page).find((t) => t.name === 'switch_tab')!;
     await sw.run({ tab_id: 2 }, { signal: new AbortController().signal });
     expect(page.tabId).toBe(2);
-    await expect(sw.run({ tab_id: 3 }, { signal: new AbortController().signal })).rejects.toThrow(/another site/);
+    await sw.run({ tab_id: 4 }, { signal: new AbortController().signal });
+    expect(page.tabId).toBe(4);
+    expect(page.origin).toBe('https://docs.other.test/*');
+    await expect(sw.run({ tab_id: 3 }, { signal: new AbortController().signal })).rejects.toThrow(/not a website/);
+    await expect(sw.run({ tab_id: 5 }, { signal: new AbortController().signal })).rejects.toThrow(/turned off for off.test/);
+    expect(page.tabId).toBe(4);
   });
 
   it('asks before closing a tab and refuses the task tab or another site', async () => {
@@ -102,14 +111,17 @@ describe('tab tools', () => {
     const close = tabTools(page).find((t) => t.name === 'close_tab')!;
     expect((await close.check!({ tab_id: 1 })).kind).toBe('refuse');
     expect((await close.check!({ tab_id: 3 })).kind).toBe('refuse');
+    expect((await close.check!({ tab_id: 5 })).kind).toBe('refuse');
+    expect((await close.check!({ tab_id: 4 })).kind).toBe('ask');
     expect((await close.check!({ tab_id: 2 })).kind).toBe('ask');
   });
 
-  it('opens only pages on this site', async () => {
+  it('opens pages on this site or another website, not browser pages or sites turned off', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     await page.refresh();
     const open = tabTools(page).find((t) => t.name === 'open_tab')!;
-    await expect(open.run({ url: 'https://evil.test/' }, { signal: new AbortController().signal })).rejects.toThrow(/only pages on this site/);
+    await expect(open.run({ url: 'chrome://settings' }, { signal: new AbortController().signal })).rejects.toThrow(/not a website/);
+    await expect(open.run({ url: 'https://off.test/x' }, { signal: new AbortController().signal })).rejects.toThrow(/turned off/);
     await open.run({ url: '/orders/2' }, { signal: new AbortController().signal });
     expect(page.tabId).toBe(2);
   });

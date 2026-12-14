@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "휴대폰 연결 끊기"
+  },
+  "newChat": {
+    "message": "새 대화"
   }
 }

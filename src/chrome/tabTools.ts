@@ -1,11 +1,11 @@
-// Tab tools: list the window's tabs, and open, switch to or close a tab on the
-// site the task is about. Hibi works on one site at a time, so a tab on
-// another site is listed only as "another site" (the extension can't read
-// its address without access to that site) and can't be switched to.
+// Tab tools: list the window's tabs, and open, switch to or close one. A task
+// can move to any website Hibi may work on, as a person would to look
+// something up; a tab Hibi can't work on (a browser page, the Web Store, or a
+// site the person turned Hibi off for) is listed without its title or
+// address and can't be switched to or opened.
 
 import type { Tool } from '../../vendor/secretary/core/types';
-import type { ExtensionPage } from './page';
-import { originPattern } from './sites';
+import { whyNot, type ExtensionPage } from './page';
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : Number.parseInt(String(v ?? ''), 10));
 
@@ -15,23 +15,22 @@ export interface TabRow {
   task: boolean;
   title?: string;
   url?: string;
-  other_site?: true;
+  off_limits?: true;
 }
 
 /** The current window's tabs as the model sees them. */
 export async function listTabs(page: ExtensionPage): Promise<TabRow[]> {
-  const tabs = await chrome.tabs.query({ currentWindow: true });
-  return tabs
-    .filter((t) => t.id !== undefined)
-    .map((t) => {
-      const same = !!t.url && originPattern(t.url) === page.origin;
+  const tabs = (await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== undefined);
+  return Promise.all(
+    tabs.map(async (t) => {
       const row: TabRow = { tab_id: t.id!, active: !!t.active, task: t.id === page.tabId };
-      if (same) {
+      if (t.url && !(await whyNot(t.url))) {
         row.title = (t.title ?? '').slice(0, 120);
         row.url = t.url;
-      } else row.other_site = true;
+      } else row.off_limits = true;
       return row;
-    });
+    }),
+  );
 }
 
 export function tabTools(page: ExtensionPage): Tool[] {
@@ -39,14 +38,14 @@ export function tabTools(page: ExtensionPage): Tool[] {
     {
       name: 'list_tabs',
       risk: 'observe',
-      description: "Lists the tabs in this window: their tab_id, and the title and address of those on this site. The task's tab is marked task: true.",
+      description: "Lists the tabs in this window: their tab_id, title and address. The task's tab is marked task: true; tabs Hibi can't work on are marked off_limits.",
       inputSchema: { type: 'object', properties: {}, required: [] },
       run: async () => listTabs(page),
     },
     {
       name: 'switch_tab',
       risk: 'navigate',
-      description: 'Moves the task to another tab on this site, by tab_id from list_tabs. Read the page afterwards.',
+      description: 'Moves the task to another tab, by tab_id from list_tabs. Read the page afterwards.',
       inputSchema: { type: 'object', properties: { tab_id: { type: 'number', description: 'The tab_id from list_tabs.' } }, required: ['tab_id'] },
       run: async (i) => {
         const id = num(i.tab_id);
@@ -59,12 +58,13 @@ export function tabTools(page: ExtensionPage): Tool[] {
     {
       name: 'open_tab',
       risk: 'navigate',
-      description: 'Opens a page of this site in a new tab and moves the task there. Use it to keep the current page open while you look at another.',
-      inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'A path like /orders or a URL on this site.' } }, required: ['url'] },
+      description: 'Opens a page in a new tab and moves the task there: a path like /orders on this site, or a full https:// address on another website. Use it to look something up or to keep the current page open while you look at another; switch_tab goes back.',
+      inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'A path on this site, or a full address.' } }, required: ['url'] },
       run: async (i) => {
         const base = page.current.url || page.origin.replace(/\/\*$/, '/');
-        const u = new URL(String(i.url ?? '').slice(0, 500), base);
-        if (originPattern(u.href) !== page.origin) throw new Error('only pages on this site can be opened');
+        const u = new URL(String(i.url ?? '').slice(0, 2000), base || undefined);
+        const why = await whyNot(u.href);
+        if (why) throw new Error(why);
         const tab = await chrome.tabs.create({ url: u.href, active: true });
         if (tab.id === undefined) throw new Error('the tab did not open');
         await waitComplete(tab.id);
@@ -75,13 +75,13 @@ export function tabTools(page: ExtensionPage): Tool[] {
     {
       name: 'close_tab',
       risk: 'write',
-      description: "Closes a tab on this site that the task opened or no longer needs, by tab_id. Not the task's own tab.",
+      description: "Closes a tab that the task opened or no longer needs, by tab_id. Not the task's own tab.",
       inputSchema: { type: 'object', properties: { tab_id: { type: 'number', description: 'The tab_id from list_tabs.' } }, required: ['tab_id'] },
       check: async (i) => {
         const id = num(i.tab_id);
         if (id === page.tabId) return { kind: 'refuse', why: "that is the task's own tab; switch to another tab first" };
         const tab = await chrome.tabs.get(id).catch(() => null);
-        if (!tab || originPattern(tab.url ?? '') !== page.origin) return { kind: 'refuse', why: 'Hibi closes only tabs on this site' };
+        if (!tab || (await whyNot(tab.url ?? ''))) return { kind: 'refuse', why: 'Hibi closes only tabs on websites it may work on' };
         return { kind: 'ask', why: 'closing a tab loses anything typed and not saved there' };
       },
       summary: async (i) => {

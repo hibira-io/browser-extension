@@ -3,6 +3,7 @@
 Hibi in Chrome's side panel: hand repetitive web chores to Hibi on any site, with your approval before anything is submitted.
 
 - **One quick setup.** The extension asks for no website access at install. The first time you use Hibi on a site, one Chrome prompt lets it work on websites (optional host permissions), so there is no step per site after that. Turn Hibi off for any site from the panel; that site goes on a list Hibi checks before every action.
+- **One conversation per window.** The chat carries on when you switch tabs, move to another website or close and reopen the panel, until you start a new one (+). Hibi can open, switch to and read other tabs, on any website it may work on, to look something up mid-task; approval cards name the site they act on. It is kept in Chrome's session storage, so it is gone when Chrome quits.
 - **Reads, clicks and types for you.** Menus, tabs, search, filters, typing and paging run without asking at each step.
 - **Asks before it submits.** A save, send, pay or delete is filled in and then waits for your Approve.
 - **Never on sign-in pages.** Sign-in, sign-up and robot-check pages are yours. Hibi never reads or types passwords, card numbers or one-time codes.
@@ -40,7 +41,7 @@ The demo build adds the `tabs` permission and grants `northwind.example` up fron
 |------|------------|
 | `vendor/` | The Secretary core from pusher-server (agent loop, page tools, policy), copied by `scripts/sync-core.sh`; `vendor/SOURCE` names the commit. Change it in pusher-server, not here. |
 | `src/content/` | The content script: hosts the core's `LocalPage`, injected only into sites the person turned on |
-| `src/chrome/` | `ExtensionPage` (the core's `PageAdapter` over the content script), tab tools (`tabTools.ts`: list, open, switch and close tabs on the task's site), sign-in, per-site permissions |
+| `src/chrome/` | `ExtensionPage` (the core's `PageAdapter` over the content script), tab tools (`tabTools.ts`: list, open, switch and close tabs, on any website Hibi may work on), the window's conversation (`conversation.ts`), sign-in, per-site permissions |
 | `src/panel/` | The side panel |
 | `public/` | Manifest, panel HTML/CSS, icons, `_locales` |
 | `store/` | Chrome Web Store listing copy and privacy answers |
@@ -56,4 +57,4 @@ Bump `version` in `package.json` and `public/manifest.json`, then publish a GitH
 
 ## 中文摘要
 
-Hibi 的 Chrome 擴充功能：在側邊欄把重複的網頁雜事交給 Hibi。安裝時不要求任何網站權限，第一次在網站上使用時 Chrome 問一次（之後所有網站都能用，可單獨關掉某個網站）；可以用語音下指令、聽寫到網頁欄位或即時翻譯（插入只會打字，不會送出）；可以掃 QR 碼用手機繼續（一次性、需在電腦上允許，電腦關掉面板時手機顯示暫停）；一般操作（選單、分頁、搜尋、篩選、輸入、換頁）直接執行，送出、儲存、付款、刪除會先填好再等使用者同意；登入、註冊、機器人驗證頁完全不碰，也不讀寫密碼、卡號、驗證碼。每個 Hibira 帳號每月 50 個免費任務。`npm run build` 建置（登入在 hibira.io，Hibi 的 API 在 api.hibira.io），共用 SDK 核心（`vendor/`，由 `scripts/sync-core.sh` 從 pusher-server 同步），`demo/` 是本機 demo（虛構商店後台＋腳本化 API，不碰正式環境），`e2e/run.cjs` 跑端對端測試並產生商店截圖。發布：更新兩處版本號後建立 GitHub Release，CI 產生上架用 zip。
+Hibi 的 Chrome 擴充功能：在側邊欄把重複的網頁雜事交給 Hibi。安裝時不要求任何網站權限，第一次在網站上使用時 Chrome 問一次（之後所有網站都能用，可單獨關掉某個網站）；可以用語音下指令、聽寫到網頁欄位或即時翻譯（插入只會打字，不會送出）；可以掃 QR 碼用手機繼續（一次性、需在電腦上允許，電腦關掉面板時手機顯示暫停）；一般操作（選單、分頁、搜尋、篩選、輸入、換頁）直接執行，送出、儲存、付款、刪除會先填好再等使用者同意；登入、註冊、機器人驗證頁完全不碰，也不讀寫密碼、卡號、驗證碼。每個視窗一段對話，切分頁、換網站、關掉再開面板都會接著聊，按 + 開新對話；任務中 Hibi 可以開新分頁、切到其他網站的分頁讀內容（關掉 Hibi 的網站除外），核准卡會寫出要在哪個網站執行。每個 Hibira 帳號每月 50 個免費任務。`npm run build` 建置（登入在 hibira.io，Hibi 的 API 在 api.hibira.io），共用 SDK 核心（`vendor/`，由 `scripts/sync-core.sh` 從 pusher-server 同步），`demo/` 是本機 demo（虛構商店後台＋腳本化 API，不碰正式環境），`e2e/run.cjs` 跑端對端測試並產生商店截圖。發布：更新兩處版本號後建立 GitHub Release，CI 產生上架用 zip。

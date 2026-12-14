@@ -154,6 +154,15 @@ const assert = (ok, msg) => {
   await panel.click('#phone button.link');
   await panel.waitForSelector('#phone', { state: 'hidden' });
 
+  // The conversation carries on when the panel reopens; a new one starts empty.
+  const lines = await panel.$$eval('.msg.me, .msg.hibi', (els) => els.map((e) => e.textContent));
+  await panel.goto(`chrome-extension://${id}/panel.html?tab=${await tabOf('http://northwind.example')}`);
+  await panel.waitForSelector('#ask:not([hidden])');
+  const again = await panel.$$eval('.msg.me, .msg.hibi', (els) => els.map((e) => e.textContent));
+  assert(again.includes(L.prompt) && again.length >= lines.length - 1, `conversation kept after reopening (${again.length}/${lines.length})`);
+  await panel.click('#newChat');
+  await panel.waitForFunction(() => !document.querySelector('.msg.me') && document.querySelectorAll('.msg.hibi').length === 1);
+
   // Sign-in pages are left alone.
   await ctx.close();
   console.log('e2e passed', tag);

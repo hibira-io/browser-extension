@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "断开手机连接"
+  },
+  "newChat": {
+    "message": "新对话"
   }
 }

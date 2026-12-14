@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "スマホとの接続を切る"
+  },
+  "newChat": {
+    "message": "新しい会話"
   }
 }

@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "中斷手機連線"
+  },
+  "newChat": {
+    "message": "新對話"
   }
 }
