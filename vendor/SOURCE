@@ -1,1 +1,3 @@
 hibira-io/pusher-server f325d4d09a5ca150b4266b55fbaed2a90e341b68
+
+Plus refusedNote in core/runner.ts from pusher-server branch claude/secretary-write-timeout (applied by hand until the next sync).
