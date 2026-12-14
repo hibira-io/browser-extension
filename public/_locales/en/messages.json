@@ -161,47 +161,14 @@
   "allowSites": {
     "message": "Allow Hibi on websites"
   },
-  "voiceStart": {
-    "message": "Talk to Hibi (hold to talk, or click to start)"
-  },
   "voiceStop": {
-    "message": "Stop and keep what you said"
+    "message": "Stop dictating"
   },
   "voiceCancel": {
     "message": "Cancel"
   },
-  "voiceClose": {
-    "message": "Close voice"
-  },
-  "voiceModeLabel": {
-    "message": "What your words are for"
-  },
-  "voiceCommand": {
-    "message": "Command"
-  },
-  "voiceCommandTip": {
-    "message": "Hibi does what you say"
-  },
-  "voiceDictation": {
-    "message": "Dictation"
-  },
-  "voiceDictationTip": {
-    "message": "Your words wait here until you insert them into a page field"
-  },
-  "voiceTranslation": {
-    "message": "Translate"
-  },
-  "voiceTranslationTip": {
-    "message": "Each sentence is translated as you finish it"
-  },
   "voiceLang": {
     "message": "Speech language"
-  },
-  "voiceTo": {
-    "message": "Translate into"
-  },
-  "voiceKeepListening": {
-    "message": "Keep listening across pauses"
   },
   "voiceListening": {
     "message": "Listening…"
@@ -224,24 +191,6 @@
   "voiceNothing": {
     "message": "Didn't catch anything. Try again."
   },
-  "dictInsert": {
-    "message": "Insert into the page field"
-  },
-  "dictCopy": {
-    "message": "Copy"
-  },
-  "dictUse": {
-    "message": "Use as a message to Hibi"
-  },
-  "dictDiscard": {
-    "message": "Discard"
-  },
-  "dictCopied": {
-    "message": "Copied"
-  },
-  "dictInserted": {
-    "message": "Inserted. Nothing was submitted."
-  },
   "dictNoField": {
     "message": "Click the field on the page first, then press Insert."
   },
@@ -253,9 +202,6 @@
   },
   "dictSiteOff": {
     "message": "Hibi is off for this site."
-  },
-  "translateFailed": {
-    "message": "This part couldn't be translated."
   },
   "micTitle": {
     "message": "Let Hibi use your microphone"
@@ -301,5 +247,26 @@
   },
   "newChat": {
     "message": "New conversation"
+  },
+  "voiceDictate": {
+    "message": "Dictate"
+  },
+  "voiceTalk": {
+    "message": "Talk to Hibi"
+  },
+  "voiceTalkEnd": {
+    "message": "End conversation"
+  },
+  "voiceTalkNext": {
+    "message": "Done talking (or skip Hibi’s reply)"
+  },
+  "voiceTalkWorking": {
+    "message": "Hibi is working…"
+  },
+  "voiceTalkSpeaking": {
+    "message": "Hibi is speaking…"
+  },
+  "voiceLangAuto": {
+    "message": "Chrome’s language ($1)"
   }
 }

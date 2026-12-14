@@ -19,7 +19,7 @@ import { clearConversation, loadConversation, saveConversation, type Line } from
 import { ALL_SITES, granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 import { BrowserSpeech } from '../../vendor/secretary/core/speech';
 import { insertIntoPage } from '../chrome/dictate';
-import { Voice, type VoicePrefs } from './voice';
+import { BrowserSpeaker, Voice, type VoicePrefs } from './voice';
 import { Phone, snapshotOf, type PhoneState } from './phone';
 import type { HandoffCommand } from '../../vendor/secretary/core/api';
 
@@ -317,6 +317,8 @@ function approvalCard(summary: Summary): Promise<boolean> {
   const title = document.createElement('strong');
   title.textContent = summary.text;
   card.append(title);
+  // In a spoken conversation Hibi says what it is waiting for; the click is still needed.
+  voice.reply(summary.text);
   // A task can move between websites, so the card says where it acts.
   const where = page?.current.url ? safeHost(page.current.url) : '';
   if (where) {
@@ -442,7 +444,11 @@ function onMessages(messages: Message[]): void {
   rememberRefs(messages.slice(shown));
   for (const m of messages.slice(shown)) {
     if (m.role !== 'assistant') continue;
-    for (const b of m.content) if (b.type === 'text' && b.text?.trim() && b.text !== '…') say('hibi', b.text);
+    for (const b of m.content)
+      if (b.type === 'text' && b.text?.trim() && b.text !== '…') {
+        say('hibi', b.text);
+        voice.reply(b.text);
+      }
   }
   shown = messages.length;
 }
@@ -485,6 +491,8 @@ $('menu').addEventListener('click', () => {
 async function run(): Promise<void> {
   const text = input.value.trim();
   if (!text || running || !tab?.id || !tab.url) return;
+  // Sending stops dictation; the words already in the box are what is sent.
+  voice.detach();
   const origin = originPattern(tab.url);
   if (!origin) return;
   input.value = '';
@@ -552,16 +560,20 @@ async function run(): Promise<void> {
 const voice = new Voice({
   t,
   speech: new BrowserSpeech(),
-  translate: (req) => transport.translate(req),
+  speaker: new BrowserSpeaker(),
   uiLang: chrome.i18n.getUILanguage(),
   input,
   log,
   bar: $('voice'),
   mic: $<HTMLButtonElement>('mic'),
-  send: () => void run(),
+  talk: $<HTMLButtonElement>('talk'),
+  langBtn: $<HTMLButtonElement>('micLang'),
+  menuHost: form,
+  ask: (text) => {
+    input.value = text;
+    return run();
+  },
   busy: () => running !== null,
-  insert: async (text) => (tab?.id && tab.url ? insertIntoPage(tab.id, tab.url, text) : 'none'),
-  copy: (text) => navigator.clipboard.writeText(text),
   micSetup: () => void chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') }),
   load: async () => ((await chrome.storage.local.get('voice')).voice ?? {}) as Partial<VoicePrefs>,
   save: (p) => chrome.storage.local.set({ voice: p }),

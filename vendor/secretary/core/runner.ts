@@ -229,7 +229,7 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
         const check = tool.check ? await tool.check(input) : { kind: 'run' as const };
         if (check.kind === 'refuse') {
           h.onStep({ ...step, state: 'refused', error: check.why });
-          results.push({ type: 'tool_result', tool_use_id: u.id, content: 'Refused: ' + check.why, is_error: true });
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: refusedNote(check.why), is_error: true });
           continue;
         }
         if (check.kind === 'ask') {
@@ -278,4 +278,10 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
     s.messages = [...(images.length ? dropImages(s.messages) : s.messages), { role: 'user', content: [...results, ...images] }];
     h.onMessages(s.messages);
   }
+}
+
+/** A refused step's result. It says plainly that nothing happened, so the
+ *  answer never reports a refused click as done ("I clicked … but"). */
+export function refusedNote(why: string): string {
+  return `Refused, so nothing was done: ${why} When you answer, say this step was not done; never say you did it.`;
 }

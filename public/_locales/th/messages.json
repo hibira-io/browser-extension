@@ -161,47 +161,14 @@
   "allowSites": {
     "message": "อนุญาต Hibi บนเว็บไซต์"
   },
-  "voiceStart": {
-    "message": "พูดกับ Hibi (กดค้างเพื่อพูด หรือคลิกเพื่อเริ่ม)"
-  },
   "voiceStop": {
-    "message": "หยุดและเก็บสิ่งที่พูดไว้"
+    "message": "หยุดพิมพ์ด้วยเสียง"
   },
   "voiceCancel": {
     "message": "ยกเลิก"
   },
-  "voiceClose": {
-    "message": "ปิดเสียง"
-  },
-  "voiceModeLabel": {
-    "message": "จะใช้คำพูดทำอะไร"
-  },
-  "voiceCommand": {
-    "message": "คำสั่ง"
-  },
-  "voiceCommandTip": {
-    "message": "Hibi ทำตามที่คุณพูด"
-  },
-  "voiceDictation": {
-    "message": "พิมพ์ด้วยเสียง"
-  },
-  "voiceDictationTip": {
-    "message": "ข้อความรออยู่ที่นี่จนกว่าคุณจะกดแทรกลงในช่องบนหน้าเว็บ"
-  },
-  "voiceTranslation": {
-    "message": "แปล"
-  },
-  "voiceTranslationTip": {
-    "message": "แปลทุกประโยคที่พูดจบ"
-  },
   "voiceLang": {
     "message": "ภาษาที่พูด"
-  },
-  "voiceTo": {
-    "message": "แปลเป็น"
-  },
-  "voiceKeepListening": {
-    "message": "ฟังต่อแม้หยุดพูดชั่วครู่"
   },
   "voiceListening": {
     "message": "กำลังฟัง…"
@@ -224,24 +191,6 @@
   "voiceNothing": {
     "message": "ไม่ได้ยินอะไรเลย ลองอีกครั้ง"
   },
-  "dictInsert": {
-    "message": "แทรกลงในช่องบนหน้าเว็บ"
-  },
-  "dictCopy": {
-    "message": "คัดลอก"
-  },
-  "dictUse": {
-    "message": "ส่งเป็นข้อความถึง Hibi"
-  },
-  "dictDiscard": {
-    "message": "ทิ้ง"
-  },
-  "dictCopied": {
-    "message": "คัดลอกแล้ว"
-  },
-  "dictInserted": {
-    "message": "แทรกแล้ว ยังไม่ได้ส่งอะไร"
-  },
   "dictNoField": {
     "message": "คลิกช่องบนหน้าเว็บก่อน แล้วกดแทรก"
   },
@@ -253,9 +202,6 @@
   },
   "dictSiteOff": {
     "message": "Hibi ปิดอยู่สำหรับเว็บไซต์นี้"
-  },
-  "translateFailed": {
-    "message": "แปลส่วนนี้ไม่ได้"
   },
   "micTitle": {
     "message": "อนุญาตให้ Hibi ใช้ไมโครโฟน"
@@ -301,5 +247,26 @@
   },
   "newChat": {
     "message": "บทสนทนาใหม่"
+  },
+  "voiceDictate": {
+    "message": "พิมพ์ด้วยเสียง"
+  },
+  "voiceTalk": {
+    "message": "คุยกับ Hibi"
+  },
+  "voiceTalkEnd": {
+    "message": "จบการสนทนา"
+  },
+  "voiceTalkNext": {
+    "message": "พูดจบแล้ว (หรือข้ามคำตอบของ Hibi)"
+  },
+  "voiceTalkWorking": {
+    "message": "Hibi กำลังทำงาน…"
+  },
+  "voiceTalkSpeaking": {
+    "message": "Hibi กำลังพูด…"
+  },
+  "voiceLangAuto": {
+    "message": "ตามภาษาของ Chrome ($1)"
   }
 }
