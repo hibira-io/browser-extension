@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "Disconnect phone"
+  },
+  "newChat": {
+    "message": "New conversation"
   }
 }

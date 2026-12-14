@@ -298,5 +298,8 @@
   },
   "phoneEnd": {
     "message": "Ngắt kết nối điện thoại"
+  },
+  "newChat": {
+    "message": "Cuộc trò chuyện mới"
   }
 }

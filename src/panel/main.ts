@@ -1,5 +1,6 @@
-// The side panel: Hibi's conversation for the active tab, the per-site
-// switch, sign-in and this month's allowance.
+// The side panel: Hibi's conversation for this window (it carries on across
+// tabs and websites), the per-site switch, sign-in and this month's
+// allowance.
 
 import { HttpTransport, SecretaryError } from '../../vendor/secretary/core/api';
 import { ask as askCore, type RunState, type Step } from '../../vendor/secretary/core/runner';
@@ -14,6 +15,7 @@ import { forgetFolder, pickFolder, savedFolder, usableFolder } from '../chrome/f
 import { folderTools } from '../chrome/folderTools';
 import { ExtensionPage } from '../chrome/page';
 import { tabTools } from '../chrome/tabTools';
+import { clearConversation, loadConversation, saveConversation, type Line } from '../chrome/conversation';
 import { ALL_SITES, granted, isOn, originPattern, turnOff, turnOn } from '../chrome/sites';
 import { BrowserSpeech } from '../../vendor/secretary/core/speech';
 import { insertIntoPage } from '../chrome/dictate';
@@ -38,6 +40,10 @@ input.placeholder = t('askPlaceholder');
 sendBtn.title = t('send');
 stopBtn.title = t('stop');
 $('menu').title = t('account');
+const newChatBtn = $<HTMLButtonElement>('newChat');
+newChatBtn.title = t('newChat');
+newChatBtn.dataset.tip = t('newChat');
+newChatBtn.setAttribute('aria-label', t('newChat'));
 const folderBtn = $<HTMLButtonElement>('folderBtn');
 const folderOff = $<HTMLButtonElement>('folderOff');
 for (const [b, k] of [[folderBtn, 'chooseFolder'], [folderOff, 'forgetFolder']] as const) {
@@ -57,7 +63,11 @@ let page: ExtensionPage | null = null;
 let tools: Tool[] = [];
 let state: RunState = { messages: [], taskId: '' };
 let shown = 0;
-let agentKey = '';
+// The window this panel belongs to, and the log lines shown again when the
+// panel reopens.
+let windowId = -1;
+let lines: Line[] = [];
+let restored = false;
 let running: AbortController | null = null;
 let tab: chrome.tabs.Tab | null = null;
 let thinking: HTMLElement | null = null;
@@ -106,14 +116,38 @@ async function refresh(): Promise<void> {
     return showGate(t('siteOffIntro', new URL(url).host), t('turnOn', new URL(url).host), onTurnOn);
   }
   form.hidden = false;
-  if (agentKey !== `${tab?.id}|${origin}`) {
-    agentKey = `${tab?.id}|${origin}`;
-    page = null;
-    state = { messages: [], taskId: '' };
-    shown = 0;
-    log.replaceChildren();
-    say('hibi', t('hello', new URL(url).host));
-  }
+  if (!lines.length && !state.messages.length && !running) say('hibi', t('hello', new URL(url).host));
+}
+
+/** Shows this window's conversation again when the panel reopens. */
+async function restore(): Promise<void> {
+  if (restored) return;
+  restored = true;
+  windowId = (await chrome.windows.getCurrent().catch(() => null))?.id ?? -1;
+  const c = windowId >= 0 ? await loadConversation(windowId) : null;
+  if (!c) return;
+  state = { messages: c.messages, taskId: c.taskId };
+  shown = c.messages.length;
+  rememberRefs(c.messages);
+  for (const l of c.lines) say(l.who, l.text, false);
+  lines = c.lines;
+}
+
+function persist(): void {
+  if (windowId >= 0) void saveConversation(windowId, { ...state, lines });
+}
+
+/** Starts over: a new conversation for this window. */
+async function newChat(): Promise<void> {
+  if (running) return;
+  state = { messages: [], taskId: '' };
+  shown = 0;
+  lines = [];
+  page = null;
+  log.replaceChildren();
+  stepLines.clear();
+  if (windowId >= 0) await clearConversation(windowId);
+  await refresh();
 }
 
 function showGate(text: string, button?: string, action?: () => void): void {
@@ -220,15 +254,18 @@ async function onAllowSites(): Promise<void> {
 async function onTurnOff(): Promise<void> {
   if (tab?.url) await turnOff(tab.url);
   account.hidden = true;
-  agentKey = '';
   await refresh();
 }
 
-function say(who: 'hibi' | 'me' | 'note' | 'action', text: string): HTMLElement {
+function say(who: 'hibi' | 'me' | 'note' | 'action', text: string, keep = true): HTMLElement {
   const div = document.createElement('div');
   div.className = `msg ${who}`;
   div.textContent = text;
   log.append(div);
+  if (keep && who !== 'action') {
+    lines.push({ who, text });
+    persist();
+  }
   if (thinking?.isConnected && thinking !== div) log.append(thinking);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -266,12 +303,28 @@ function ask(card: HTMLElement, yes: string, no: string): Promise<boolean> {
 // The approval waiting now, for the phone (phone.ts).
 let pendingApproval: { id: string; text: string; fields: string[]; card: HTMLElement } | null = null;
 
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
 function approvalCard(summary: Summary): Promise<boolean> {
   const card = document.createElement('div');
   card.className = 'msg approval';
   const title = document.createElement('strong');
   title.textContent = summary.text;
   card.append(title);
+  // A task can move between websites, so the card says where it acts.
+  const where = page?.current.url ? safeHost(page.current.url) : '';
+  if (where) {
+    const site = document.createElement('div');
+    site.className = 'where';
+    site.textContent = where;
+    card.append(site);
+  }
   if (summary.fields?.length) {
     const ul = document.createElement('ul');
     for (const line of summary.fields) {
@@ -438,7 +491,9 @@ async function run(): Promise<void> {
   say('me', text);
   // The send is a click, so Chrome may ask again for the folder here.
   const folder = await usableFolder(true).catch(() => null);
-  if (!page) page = new ExtensionPage(tab.id, origin);
+  // Each message starts on the tab the person is looking at; during the
+  // task Hibi may open or switch to other tabs and websites.
+  page = new ExtensionPage(tab.id, origin);
   tools = [...builtinTools(page, () => pickLang(chrome.i18n.getUILanguage())).filter((x) => x.name !== 'point'), ...tabTools(page), ...(folder ? folderTools(page) : [])];
   await page.refresh();
   const current = page;
@@ -446,7 +501,7 @@ async function run(): Promise<void> {
   running = new AbortController();
   sendBtn.hidden = true;
   stopBtn.hidden = false;
-  thinking = say('note', t('working'));
+  thinking = say('note', t('working'), false);
   try {
     shown = state.messages.length + 1;
     state = await askCore(state, text, {
@@ -469,6 +524,7 @@ async function run(): Promise<void> {
       modelMode: () => modelMode,
       save: (s) => {
         state = { messages: s.messages, taskId: s.taskId };
+        persist();
       },
       signal: running.signal,
     });
@@ -485,6 +541,7 @@ async function run(): Promise<void> {
     running = null;
     sendBtn.hidden = false;
     stopBtn.hidden = true;
+    persist();
     await refresh();
   }
 }
@@ -556,4 +613,5 @@ chrome.tabs.onUpdated.addListener((id, info) => {
 });
 chrome.permissions.onAdded.addListener(() => void refresh());
 chrome.permissions.onRemoved.addListener(() => void refresh());
-void refresh();
+newChatBtn.addEventListener('click', () => void newChat());
+void restore().then(refresh, refresh);

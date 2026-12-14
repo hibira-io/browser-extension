@@ -1,13 +1,30 @@
-// The Secretary core's PageAdapter over the content script, for one tab and
-// one site. Every call checks the tab is still on the site the task is about
-// and that the person still has Hibi turned on there, injects the content
-// script when the page is new, checks responses before reporting success.
+// The Secretary core's PageAdapter over the content script, for the tab the
+// task is on. A task can move between tabs and websites, like a person
+// would; every call checks the page is a website Hibi may work on (Chrome
+// lets it in, and the person has not turned Hibi off there), injects the
+// content script when the page is new, and checks responses before
+// reporting success.
 
 import type { PageAdapter, PageSignals } from '../../vendor/secretary/core/page';
 import type { Expectation } from '../../vendor/secretary/core/dom';
 import type { Target } from '../../vendor/secretary/core/policy';
 import type { AttachCall, ImageCall, ImageReply, PageCall, PageMethod, PageReply } from './protocol';
 import { isOn, originPattern } from './sites';
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
+}
+
+/** Why Hibi can't work on url, or '' when it can. */
+export async function whyNot(url: string): Promise<string> {
+  if (!originPattern(url)) return 'that page is not a website Hibi can work on (browser pages and the Web Store are off limits)';
+  if (!(await isOn(url))) return `Hibi is turned off for ${hostOf(url)}, or Chrome has not let it in there; tell the person`;
+  return '';
+}
 
 export class SiteChangedError extends Error {}
 
@@ -19,12 +36,18 @@ export class ExtensionPage implements PageAdapter {
 
   current = { url: '', title: '' };
 
-  constructor(public tabId: number, readonly origin: string) {}
+  /** The site the task's tab is on now, as a match pattern. */
+  origin: string;
 
-  /** Moves the task to another tab on the same site (switch_tab, open_tab). */
+  constructor(public tabId: number, origin = '') {
+    this.origin = origin;
+  }
+
+  /** Moves the task to another tab (switch_tab, open_tab). */
   async retarget(tabId: number): Promise<void> {
     const tab = await chrome.tabs.get(tabId);
-    if (originPattern(tab.url ?? '') !== this.origin) throw new SiteChangedError('that tab is on another site; Hibi works on one site at a time');
+    const why = await whyNot(tab.url ?? '');
+    if (why) throw new SiteChangedError(why);
     this.tabId = tabId;
     this.uncertain = false;
     await this.refresh();
@@ -33,15 +56,16 @@ export class ExtensionPage implements PageAdapter {
   async refresh(): Promise<void> {
     const tab = await chrome.tabs.get(this.tabId);
     this.current = { url: tab.url ?? '', title: tab.title ?? '' };
+    this.origin = originPattern(this.current.url) ?? '';
   }
 
-  /** Waits for the page, checks it is still the task's site and Hibi is on
-   *  there, and makes sure the content script is in it. */
+  /** Waits for the page, checks Hibi may work there, and makes sure the
+   *  content script is in it. */
   private async ready(): Promise<void> {
     await waitLoaded(this.tabId);
     await this.refresh();
-    if (originPattern(this.current.url) !== this.origin) throw new SiteChangedError('the tab left the site this task is about; stop and tell the person');
-    if (!(await isOn(this.current.url))) throw new SiteChangedError('Hibi is turned off for this site; stop and tell the person');
+    const why = await whyNot(this.current.url);
+    if (why) throw new SiteChangedError(why);
     await chrome.scripting.executeScript({ target: { tabId: this.tabId }, files: ['content.js'] });
   }
 
@@ -104,16 +128,15 @@ export class ExtensionPage implements PageAdapter {
   }
 
   /** Whether the tab started loading a page since the action (before is
-   *  the URL it was on); if so, waits for it and checks it is still the
-   *  task's site. */
+   *  the URL it was on); if so, waits for it. The next call checks Hibi may
+   *  work on the page it landed on. */
   private async loadedNewPage(before: string): Promise<boolean> {
     const tab = await chrome.tabs.get(this.tabId).catch(() => null);
     if (!tab || (tab.status !== 'loading' && (tab.url ?? '') === before)) return false;
     await settleLoad(this.tabId);
     await this.refresh();
-    if (originPattern(this.current.url) !== this.origin) {
-      throw new SiteChangedError(`that opened ${new URL(this.current.url).host}, another site; Hibi works on one site at a time, so stop and tell the person`);
-    }
+    const why = await whyNot(this.current.url);
+    if (why) throw new SiteChangedError(`that opened ${hostOf(this.current.url)}: ${why}`);
     return true;
   }
 

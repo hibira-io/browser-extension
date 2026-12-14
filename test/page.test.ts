@@ -32,14 +32,17 @@ describe('ExtensionPage', () => {
     expect(page.current).toEqual({ url, title: 'Orders' });
   });
 
-  it('stops when the tab leaves the site or the site is turned off', async () => {
+  it('follows the tab to another website, and stops on pages it cannot work on', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     url = 'https://other.test/';
+    expect(await page.read()).toBe('Page: Orders');
+    expect(page.origin).toBe('https://other.test/*');
+    url = 'chrome://settings';
     await expect(page.read()).rejects.toBeInstanceOf(SiteChangedError);
     url = 'https://shop.test/';
     granted = false;
     await expect(page.click('e1')).rejects.toBeInstanceOf(SiteChangedError);
-    expect(sent).toHaveLength(0);
+    expect(sent).toHaveLength(1);
   });
 
   it('allows inspection but prevents replay after an interrupted write', async () => {
@@ -66,14 +69,21 @@ describe('ExtensionPage', () => {
     await page.click('e2');
   });
 
-  it('stops when a click lands on another site', async () => {
+  it('counts a click that opens another website as done, and stops on one Hibi is off for', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     await page.read();
     vi.spyOn(chrome.tabs, 'sendMessage').mockImplementationOnce(async () => {
       url = 'https://billing.other.test/';
       throw new Error('port closed');
     });
-    await expect(page.click('e1')).rejects.toBeInstanceOf(SiteChangedError);
+    await expect(page.click('e1')).resolves.toBeUndefined();
+    expect(page.current.url).toBe('https://billing.other.test/');
+    vi.spyOn(chrome.tabs, 'sendMessage').mockImplementationOnce(async () => {
+      url = 'https://shop.test/x';
+      granted = false;
+      throw new Error('port closed');
+    });
+    await expect(page.click('e2')).rejects.toBeInstanceOf(SiteChangedError);
   });
 
   it('covers every PageAdapter method', () => {
