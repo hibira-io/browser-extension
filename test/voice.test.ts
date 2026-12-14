@@ -1,46 +1,76 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListenOptions, SpeechProvider } from '../vendor/secretary/core/speech';
-import { defaultLang, prefsFrom, Voice, type VoiceDeps, type VoicePrefs } from '../src/panel/voice';
+import { defaultLang, prefsFrom, speakable, TURN_PAUSE_MS, Voice, type Speaker, type VoiceDeps, type VoicePrefs } from '../src/panel/voice';
 
 class FakeSpeech implements SpeechProvider {
   readonly id = 'fake';
   last: ListenOptions | null = null;
+  count = 0;
   available() {
     return true;
   }
   listen(o: ListenOptions) {
     this.last = o;
-    return { startedAt: Date.now(), stop: () => o.onEnd('stopped'), cancel: () => o.onEnd('cancelled') };
+    this.count++;
+    let done = false;
+    const end = (why: 'stopped' | 'cancelled') => {
+      if (done) return;
+      done = true;
+      o.onEnd(why);
+    };
+    return { startedAt: Date.now(), stop: () => end('stopped'), cancel: () => end('cancelled') };
+  }
+}
+
+class FakeSpeaker implements Speaker {
+  said: string[] = [];
+  finish: (() => void) | null = null;
+  available() {
+    return true;
+  }
+  speak(text: string) {
+    this.said.push(text);
+    return new Promise<void>((r) => (this.finish = r));
+  }
+  cancel() {
+    this.finish?.();
   }
 }
 
 let speech: FakeSpeech;
+let speaker: FakeSpeaker;
 let deps: VoiceDeps;
-let sent: string[];
+let asked: string[];
+let busy: boolean;
 let saved: VoicePrefs | null;
 
-function setup(prefs: Partial<VoicePrefs> = {}, over: Partial<VoiceDeps> = {}) {
-  document.body.innerHTML = '<main id="log"></main><section id="bar"></section><textarea id="in"></textarea><button id="mic"></button>';
+function setup(prefs: Partial<VoicePrefs> = {}) {
+  document.body.innerHTML =
+    '<main id="log"></main><section id="bar"></section><form id="f"><textarea id="in"></textarea><button type="button" id="talk"></button><button type="button" id="mic"></button><button type="button" id="lang"></button></form>';
   speech = new FakeSpeech();
-  sent = [];
+  speaker = new FakeSpeaker();
+  asked = [];
+  busy = false;
   saved = null;
   deps = {
-    t: (k) => k,
+    t: (k, ...s) => [k, ...s].join(':'),
     speech,
-    translate: async ({ text, to }) => ({ text: `[${to}] ${text}`, from: 'zh-TW', to }),
+    speaker,
     uiLang: 'zh-TW',
     input: document.getElementById('in') as HTMLTextAreaElement,
     log: document.getElementById('log')!,
     bar: document.getElementById('bar')!,
     mic: document.getElementById('mic') as HTMLButtonElement,
-    send: () => sent.push(deps.input.value),
-    busy: () => false,
-    insert: vi.fn(async () => 'ok' as const),
-    copy: vi.fn(async () => undefined),
+    talk: document.getElementById('talk') as HTMLButtonElement,
+    langBtn: document.getElementById('lang') as HTMLButtonElement,
+    menuHost: document.getElementById('f')!,
+    ask: async (text) => {
+      asked.push(text);
+    },
+    busy: () => busy,
     micSetup: vi.fn(),
     load: async () => prefs,
     save: async (p) => void (saved = p),
-    ...over,
   };
   return new Voice(deps);
 }
@@ -50,97 +80,121 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => vi.useRealTimers());
 
 describe('voice prefs', () => {
-  it('picks the speech language from the UI language', () => {
+  it('follows Chrome’s language unless the person picked one', () => {
     expect(defaultLang('zh-TW')).toBe('zh-TW');
     expect(defaultLang('zh_CN')).toBe('zh-CN');
     expect(defaultLang('ja')).toBe('ja-JP');
     expect(defaultLang('th')).toBe('en-US');
-    expect(prefsFrom({}, 'zh-TW')).toEqual({ mode: 'command', lang: 'zh-TW', to: 'en-US', continuous: false });
-    expect(prefsFrom({ lang: 'en-US', to: 'en-US' }, 'ja').to).toBe('ja-JP');
+    expect(prefsFrom({})).toEqual({ lang: '' });
+    expect(prefsFrom({ lang: 'xx' })).toEqual({ lang: '' });
+    expect(prefsFrom({ lang: 'ko-KR' })).toEqual({ lang: 'ko-KR' });
+  });
+
+  it('reads replies without Markdown or links', () => {
+    expect(speakable('**Done.** See [the order](https://x.test/1) at https://x.test/2\n```js\nx\n```')).toBe('Done. See the order at');
   });
 });
 
-describe('voice in the panel', () => {
-  it('command: what was said goes into the message box and is sent', async () => {
+describe('dictate', () => {
+  it('fills the message box through pauses and never sends', async () => {
     const v = setup();
     await tick();
-    v.start();
+    deps.input.value = 'Hi';
+    deps.mic.click();
     expect(speech.last?.lang).toBe('zh-TW');
+    expect(speech.last?.continuous).toBe(true);
+    expect(speech.last?.silenceMs).toBeGreaterThan(60_000);
     expect(deps.mic.getAttribute('aria-pressed')).toBe('true');
+    speech.last!.onPartial('幫我');
+    expect(deps.input.value).toBe('Hi 幫我');
     speech.last!.onFinal('幫我把訂單匯出');
-    v.stop();
-    expect(sent).toEqual(['幫我把訂單匯出']);
+    speech.last!.onFinal('明天出貨');
+    expect(deps.input.value).toBe('Hi 幫我把訂單匯出 明天出貨');
+    deps.mic.click();
     expect(v.listening).toBe(false);
+    expect(deps.input.value).toBe('Hi 幫我把訂單匯出 明天出貨');
+    expect(asked).toEqual([]);
   });
 
-  it('command: cancel sends nothing, and a busy Hibi waits', async () => {
+  it('cancel puts the box back; sending stops the mic and keeps the words', async () => {
     const v = setup();
     await tick();
-    v.start();
+    deps.input.value = 'before';
+    v.dictate();
     speech.last!.onFinal('hello');
     v.cancel();
-    expect(sent).toEqual([]);
-    const w = setup({}, { busy: () => true });
-    await tick();
-    w.start();
-    speech.last!.onFinal('next');
-    w.stop();
-    expect(sent).toEqual([]);
-    expect(deps.input.value).toBe('next');
-  });
-
-  it('dictation: waits in a card, and inserts only on Insert', async () => {
-    const v = setup({ mode: 'dictation' });
-    await tick();
-    v.start();
-    speech.last!.onFinal('first line');
-    speech.last!.onFinal('second');
-    v.stop();
-    const card = deps.log.querySelector('.voicecard')!;
-    expect(card.querySelector('.said')!.textContent).toBe('first line second');
-    expect(deps.insert).not.toHaveBeenCalled();
-    (card.querySelector('[aria-label="dictInsert"]') as HTMLButtonElement).click();
-    await tick();
-    expect(deps.insert).toHaveBeenCalledWith('first line second');
-    expect(card.querySelector('.status')!.textContent).toBe('dictInserted');
-    expect(sent).toEqual([]);
-  });
-
-  it('translation: finished sentences are translated in order, never sent', async () => {
-    const v = setup({ mode: 'translation', lang: 'zh-TW', to: 'ja-JP' });
-    await tick();
-    v.start();
-    speech.last!.onFinal('你好');
-    v.stop();
-    await tick();
-    await tick();
-    const card = deps.log.querySelector('.voicecard')!;
-    expect(card.querySelector('.source')!.textContent).toBe('你好');
-    expect(card.querySelector('.said')!.textContent).toBe('[ja] 你好');
-    (card.querySelector('[aria-label="dictUse"]') as HTMLButtonElement).click();
-    expect(deps.input.value).toBe('[ja] 你好');
-    expect(sent).toEqual([]);
+    expect(deps.input.value).toBe('before');
+    v.dictate();
+    speech.last!.onFinal('send me');
+    v.detach();
+    expect(v.listening).toBe(false);
+    expect(deps.input.value).toBe('before send me');
   });
 
   it('denied microphone offers the setup page', async () => {
     const v = setup();
     await tick();
-    v.start();
+    v.dictate();
     speech.last!.onEnd('denied');
-    const link = deps.log.querySelector('.note button') as HTMLButtonElement;
+    expect(v.listening).toBe(false);
     expect(deps.log.querySelector('.note')!.textContent).toContain('voiceDenied');
-    link.click();
+    (deps.log.querySelector('.note button') as HTMLButtonElement).click();
     expect(deps.micSetup).toHaveBeenCalled();
   });
 
-  it('remembers the chosen mode and language', async () => {
+  it('the arrow picks a speech language and remembers it', async () => {
     const v = setup();
     await tick();
-    (deps.bar.querySelectorAll('[role="radio"]')[2] as HTMLButtonElement).click();
-    expect(saved?.mode).toBe('translation');
-    (deps.bar.querySelector('.lang') as HTMLButtonElement).click();
-    (deps.bar.querySelector('[role="option"][lang="ko-KR"]') as HTMLButtonElement).click();
-    expect(saved?.lang).toBe('ko-KR');
-    expect(v.prefs.to).toBe('en-US');
+    deps.langBtn.click();
+    const auto = deps.menuHost.querySelector('[data-lang="auto"]')!;
+    expect(auto.textContent).toBe('voiceLangAuto:繁體中文');
+    expect(auto.getAttribute('aria-selected')).toBe('true');
+    (deps.menuHost.querySelector('[role="option"][lang="ja-JP"]') as HTMLButtonElement).click();
+    expect(saved).toEqual({ lang: 'ja-JP' });
+    expect(v.lang).toBe('ja-JP');
+    v.dictate();
+    expect(speech.last?.lang).toBe('ja-JP');
+  });
+});
+
+describe('talk to Hibi', () => {
+  it('sends after a short quiet, says the reply, then listens again', async () => {
+    vi.useFakeTimers();
+    const v = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    deps.talk.click();
+    expect(v.kind).toBe('talk');
+    expect(deps.talk.getAttribute('aria-pressed')).toBe('true');
+    speech.last!.onPartial('訂單');
+    speech.last!.onFinal('訂單 1042 出貨了嗎');
+    await vi.advanceTimersByTimeAsync(TURN_PAUSE_MS - 100);
+    expect(asked).toEqual([]);
+    speech.last!.onFinal('今天');
+    await vi.advanceTimersByTimeAsync(TURN_PAUSE_MS + 10);
+    expect(asked).toEqual(['訂單 1042 出貨了嗎 今天']);
+    expect(deps.input.value).toBe('');
+    const listens = speech.count;
+    v.reply('**已出貨**，追蹤 [連結](https://x.test)');
+    expect(speaker.said).toEqual(['已出貨 ，追蹤 連結']);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(speech.count).toBe(listens);
+    speaker.finish!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(speech.count).toBe(listens + 1);
+    expect(v.kind).toBe('talk');
+    deps.talk.click();
+    expect(v.listening).toBe(false);
+  });
+
+  it('waits while Hibi is busy and ignores replies when off', async () => {
+    const v = setup();
+    await tick();
+    v.reply('not spoken');
+    expect(speaker.said).toEqual([]);
+    busy = true;
+    v.startTalk();
+    expect(speech.count).toBe(0);
+    v.cancel();
+    expect(v.listening).toBe(false);
   });
 });

@@ -114,28 +114,33 @@ const assert = (ok, msg) => {
   await panel.click('#menu');
   await shot(`4-done-${tag}`);
 
-  // Voice: translation mode, speaking into the mic.
+  // Voice, like Claude in Chrome: Dictate fills the message box and keeps
+  // listening until stopped; nothing is sent by itself.
   const spoken = LANG.startsWith('zh') ? '訂單 1042 請明天早上出貨' : 'Please ship order 1042 tomorrow morning';
+  const sentBefore = (await panel.$$('.msg.me')).length;
   await panel.evaluate((w) => (window.__say = [w]), spoken);
   await panel.click('#mic');
-  await panel.waitForSelector('#voice:not([hidden]) .voice-live:not([hidden])');
-  await panel.click('#mic');
-  await panel.click('#voice [role="radio"]:nth-of-type(3)');
-  assert((await panel.getAttribute('#voice [role="radio"]:nth-of-type(3)', 'aria-checked')) === 'true', 'picked translation');
-  await panel.click('#mic');
-  await panel.waitForFunction((w) => document.querySelector('.voice-live .partial')?.textContent === w, spoken);
-  await shot(`6-voice-listening-${tag}`);
+  await panel.waitForSelector('#voice:not([hidden]) .voice-live');
+  assert((await panel.getAttribute('#mic', 'aria-pressed')) === 'true', 'dictating');
+  await panel.waitForFunction((w) => document.querySelector('#input').value === w, spoken);
+  await shot(`6-voice-dictate-${tag}`);
   await panel.waitForTimeout(1600);
-  await panel.click('.voice-live button.primary');
-  await panel.waitForSelector('.msg.voicecard .voice-actions', { timeout: 10000 }).catch(async (e) => {
-    console.log(await panel.textContent('#log'));
-    await shot('fail');
-    throw e;
-  });
-  const said = await panel.textContent('.msg.voicecard:last-of-type .said');
-  assert(said && said !== spoken, `translated what was said (${said})`);
-  assert(!(await panel.$('.msg.approval:not(.approved)')), 'nothing sent or submitted by voice translation');
-  await shot(`6-voice-translate-${tag}`);
+  assert((await panel.getAttribute('#mic', 'aria-pressed')) === 'true', 'a pause does not stop dictation');
+  await panel.click('#mic');
+  assert((await panel.inputValue('#input')) === spoken, 'dictated words stay in the box');
+  assert((await panel.$$('.msg.me')).length === sentBefore, 'dictation sends nothing by itself');
+  await panel.click('#micLang');
+  await panel.waitForSelector('.langmenu [data-lang="auto"][aria-selected="true"]');
+  await shot(`6-voice-lang-${tag}`);
+  await panel.click('#micLang');
+  await panel.fill('#input', '');
+  // Talk to Hibi: a spoken conversation; the bar shows it is listening.
+  await panel.evaluate(() => (window.__say = []));
+  await panel.click('#talk');
+  await panel.waitForSelector('#voice:not([hidden])[data-state="listening"]');
+  await shot(`6-voice-talk-${tag}`);
+  await panel.click('#talk');
+  assert(await panel.$('#voice[hidden]'), 'ending the conversation closes the bar');
 
   // Continue on the phone: a code, a phone asks, the person allows it.
   const demo = `http://localhost:${process.env.PORT ?? 5174}`;

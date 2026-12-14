@@ -1,41 +1,52 @@
-// Voice in the side panel: the mic button next to the message box, and the
-// bar above it while voice is open. Hold the button to talk (push-to-talk),
-// or click it to start and click again to stop; "Keep listening" carries on
-// across pauses. What was said is used one of three ways:
-//   command      the words go into the message box and are sent to Hibi
-//   dictation    the words wait in a card until the person inserts them into
-//                the page field they chose, copies or discards them
-//   translation  each finished sentence is translated (SegmentTranslator) and
-//                shown next to what was said, to copy, insert or send
-// Nothing is typed into a page or submitted without the person pressing a
-// button for it, and Insert only types: it never presses Enter.
+// Voice in the side panel, like Claude in Chrome: two buttons next to the
+// message box.
+//   Dictate       (mic) the words appear in the message box as they are
+//                 heard. It keeps listening through pauses until the person
+//                 stops it or presses Send (sending stops the mic). Nothing
+//                 is sent on its own.
+//   Talk to Hibi  (waveform) a spoken conversation: when the person stops
+//                 talking for a moment, what they said is sent; Hibi says its
+//                 reply out loud and then listens again, until the person
+//                 ends the conversation. Approvals still need a click.
+// The speech language follows Chrome's language; the person can pick another
+// one in the bar, and that choice is remembered.
 
-import { formatDuration, SegmentTranslator, SPEECH_LANGS, type EndReason, type ListenSession, type SpeechProvider, type TranslateFn, type Translated, type VoiceMode } from '../../vendor/secretary/core/speech';
-import type { InsertResult } from '../chrome/dictate';
+import { formatDuration, SPEECH_LANGS, type EndReason, type ListenSession, type SpeechProvider } from '../../vendor/secretary/core/speech';
+
+export type VoiceKind = 'dictate' | 'talk';
 
 export interface VoicePrefs {
-  mode: VoiceMode;
+  /** A speech language the person picked, or '' to follow Chrome. */
   lang: string;
-  to: string;
-  continuous: boolean;
+}
+
+export interface Speaker {
+  available(): boolean;
+  /** Says the text; resolves when it is done or was cut off. */
+  speak(text: string, lang: string): Promise<void>;
+  /** Stops speaking now. */
+  cancel(): void;
 }
 
 export interface VoiceDeps {
   t: (key: string, ...subs: string[]) => string;
   speech: SpeechProvider;
-  translate: TranslateFn;
-  /** The panel's UI language, for the default speech language. */
+  speaker: Speaker;
+  /** Chrome's UI language, for the speech language. */
   uiLang: string;
   input: HTMLTextAreaElement;
   log: HTMLElement;
   bar: HTMLElement;
   mic: HTMLButtonElement;
-  /** Sends the message box to Hibi (command mode). */
-  send: () => void;
+  talk: HTMLButtonElement;
+  /** The small arrow next to the mic: picks the speech language. */
+  langBtn: HTMLButtonElement;
+  /** Where the language list opens (the message box). */
+  menuHost: HTMLElement;
+  /** Sends text to Hibi as the person's message; resolves when Hibi is done. */
+  ask: (text: string) => Promise<void>;
   /** Whether Hibi is working on a task now. */
   busy: () => boolean;
-  insert: (text: string) => Promise<InsertResult>;
-  copy: (text: string) => Promise<void>;
   /** Opens the page where Chrome asks for the microphone. */
   micSetup: () => void;
   load: () => Promise<Partial<VoicePrefs>>;
@@ -51,10 +62,12 @@ export const LANG_NAMES: Record<string, string> = {
   'ko-KR': '한국어',
 };
 
-const MODES: VoiceMode[] = ['command', 'dictation', 'translation'];
-const MODE_KEY: Record<VoiceMode, string> = { command: 'voiceCommand', dictation: 'voiceDictation', translation: 'voiceTranslation' };
-/** Holding the mic button longer than this means push-to-talk. */
-const HOLD_MS = 450;
+/** Listening ends on its own only after this long. */
+const LISTEN_MAX_MS = 15 * 60_000;
+/** Talk to Hibi: this much quiet after speech ends the person's turn. */
+export const TURN_PAUSE_MS = 1400;
+/** Talk to Hibi: the conversation ends after this long with nothing said. */
+const TALK_IDLE_MS = 60_000;
 
 /** The speech language that fits a UI language ("zh-TW" for zh-Hant, "en-US" otherwise). */
 export function defaultLang(ui: string): string {
@@ -63,15 +76,40 @@ export function defaultLang(ui: string): string {
   return SPEECH_LANGS.find((l) => l.startsWith(base + '-')) ?? 'en-US';
 }
 
-export function prefsFrom(saved: Partial<VoicePrefs>, ui: string): VoicePrefs {
-  const lang = saved.lang && LANG_NAMES[saved.lang] ? saved.lang : defaultLang(ui);
-  const fallbackTo = lang === 'en-US' ? (defaultLang(ui) === 'en-US' ? 'zh-TW' : defaultLang(ui)) : 'en-US';
-  return {
-    mode: saved.mode && MODES.includes(saved.mode) ? saved.mode : 'command',
-    lang,
-    to: saved.to && LANG_NAMES[saved.to] && saved.to !== lang ? saved.to : fallbackTo,
-    continuous: saved.continuous === true,
-  };
+export function prefsFrom(saved: Partial<VoicePrefs>): VoicePrefs {
+  return { lang: saved.lang && LANG_NAMES[saved.lang] ? saved.lang : '' };
+}
+
+/** Text to read out loud: no Markdown marks, links or code blocks. */
+export function speakable(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[*_`#>|~]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The browser's own speech (speechSynthesis). */
+export class BrowserSpeaker implements Speaker {
+  available(): boolean {
+    return typeof speechSynthesis !== 'undefined';
+  }
+  speak(text: string, lang: string): Promise<void> {
+    if (!this.available() || !text) return Promise.resolve();
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang;
+      u.onend = () => resolve();
+      u.onerror = () => resolve();
+      speechSynthesis.speak(u);
+    });
+  }
+  cancel(): void {
+    if (this.available()) speechSynthesis.cancel();
+  }
 }
 
 function iconButton(t: VoiceDeps['t'], key: string, svg: string, cls = 'icon small'): HTMLButtonElement {
@@ -88,19 +126,6 @@ function iconButton(t: VoiceDeps['t'], key: string, svg: string, cls = 'icon sma
 const SVG = {
   keep: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
   cancel: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
-  loop: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12a7 7 0 0 1 12-5l2 2M20 12a7 7 0 0 1-12 5l-2-2M18 4v5h-5M6 20v-5h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-  insert: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16M4 19h16M12 8v8M8 12l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-  copy: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-  use: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" fill="currentColor"/></svg>',
-  close: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-};
-
-const INSERT_NOTE: Record<InsertResult, string> = {
-  ok: 'dictInserted',
-  none: 'dictNoField',
-  private: 'dictPrivate',
-  signin: 'dictSignin',
-  off: 'dictSiteOff',
 };
 
 const END_NOTE: Partial<Record<EndReason, string>> = {
@@ -110,240 +135,296 @@ const END_NOTE: Partial<Record<EndReason, string>> = {
   error: 'voiceError',
 };
 
+type TalkState = 'listening' | 'working' | 'speaking';
+
 export class Voice {
-  prefs: VoicePrefs;
+  prefs: VoicePrefs = { lang: '' };
+  /** Which voice is on, if any. */
+  kind: VoiceKind | null = null;
   private session: ListenSession | null = null;
   private heard: string[] = [];
-  private card: HTMLElement | null = null;
-  private translator: SegmentTranslator;
-  private pressedAt = 0;
+  /** Dictate: the message box text from before listening started. */
+  private boxBase = '';
+  /** Set when sending took over the words; callbacks leave the box alone. */
+  private detached = false;
   private ticker: ReturnType<typeof setInterval> | undefined;
-  private opts: HTMLElement;
+  private pause: ReturnType<typeof setTimeout> | undefined;
+  private idle: ReturnType<typeof setTimeout> | undefined;
+  private talkState: TalkState | null = null;
+  /** Talk to Hibi: replies waiting to be said, and the one being said. */
+  private queue: string[] = [];
+  private saying: Promise<void> | null = null;
   private live: HTMLElement;
+  private status: HTMLElement;
   private partial: HTMLElement;
   private clock: HTMLElement;
+  private keepBtn: HTMLButtonElement;
   private menu: HTMLElement | null = null;
 
   constructor(private d: VoiceDeps) {
-    this.prefs = prefsFrom({}, d.uiLang);
-    this.translator = new SegmentTranslator(d.translate, {
-      to: () => this.prefs.to,
-      from: () => this.prefs.lang,
-      onResult: (r) => this.showTranslation(r),
-    });
-    d.mic.title = d.t('voiceStart');
-    d.mic.dataset.tip = d.t('voiceStart');
-    d.mic.setAttribute('aria-label', d.t('voiceStart'));
+    this.label(d.mic, 'voiceDictate');
+    this.label(d.talk, 'voiceTalk');
     d.mic.setAttribute('aria-pressed', 'false');
+    d.talk.setAttribute('aria-pressed', 'false');
     d.bar.hidden = true;
     d.bar.replaceChildren();
-    this.opts = document.createElement('div');
-    this.opts.className = 'voice-opts';
     this.live = document.createElement('div');
     this.live.className = 'voice-live';
-    this.live.hidden = true;
     this.live.setAttribute('aria-live', 'polite');
     const dot = document.createElement('span');
     dot.className = 'rec';
     this.clock = document.createElement('span');
     this.clock.className = 'clock';
+    this.status = document.createElement('span');
+    this.status.className = 'state';
     this.partial = document.createElement('span');
     this.partial.className = 'partial';
-    const keep = iconButton(d.t, 'voiceStop', SVG.keep, 'icon small primary');
-    keep.addEventListener('click', () => this.stop());
+    d.langBtn.addEventListener('click', () => this.toggleMenu());
+    this.keepBtn = iconButton(d.t, 'voiceStop', SVG.keep, 'icon small primary');
+    this.keepBtn.addEventListener('click', () => (this.kind === 'talk' ? this.interrupt() : this.stop()));
     const cancel = iconButton(d.t, 'voiceCancel', SVG.cancel);
     cancel.addEventListener('click', () => this.cancel());
-    this.live.append(dot, this.clock, this.partial, keep, cancel);
-    d.bar.append(this.opts, this.live);
-    this.renderOpts();
+    this.live.append(dot, this.clock, this.status, this.partial, this.keepBtn, cancel);
+    d.bar.append(this.live);
+    this.renderLang();
 
     if (!d.speech.available()) {
-      d.mic.disabled = true;
-      d.mic.title = d.t('voiceUnsupported');
-      d.mic.dataset.tip = d.mic.title;
+      for (const b of [d.mic, d.talk]) {
+        b.disabled = true;
+        this.label(b, 'voiceUnsupported');
+      }
     }
-    d.mic.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      if (this.session) return this.stop();
-      this.pressedAt = Date.now();
-      this.start();
-    });
-    d.mic.addEventListener('pointerup', () => {
-      if (this.session && this.pressedAt && Date.now() - this.pressedAt > HOLD_MS) this.stop();
-      this.pressedAt = 0;
-    });
-    // Keyboard: Enter or Space start and stop.
-    d.mic.addEventListener('click', (e) => {
-      if (e.detail !== 0) return;
-      if (this.session) this.stop();
-      else this.start();
-    });
+    if (!d.speech.available()) d.langBtn.disabled = true;
+    if (!d.speaker.available()) d.talk.hidden = true;
+    d.mic.addEventListener('click', () => (this.kind === 'dictate' ? this.stop() : this.dictate()));
+    d.talk.addEventListener('click', () => (this.kind === 'talk' ? this.cancel() : this.startTalk()));
     d.load().then(
       (p) => {
-        this.prefs = prefsFrom(p, d.uiLang);
-        this.renderOpts();
+        this.prefs = prefsFrom(p);
+        this.renderLang();
       },
       () => undefined,
     );
   }
 
   get listening(): boolean {
-    return this.session !== null;
+    return this.kind !== null;
   }
 
-  /** Starts listening with the current settings. */
-  start(): void {
-    if (this.session || !this.d.speech.available()) return;
-    this.closeMenu();
-    this.d.bar.hidden = false;
-    this.heard = [];
-    this.card = null;
-    this.translator.reset();
-    this.setListening(true);
-    this.session = this.d.speech.listen({
-      lang: this.prefs.lang,
-      continuous: this.prefs.continuous,
-      onPartial: (text) => {
-        this.partial.textContent = text || (this.heard.length ? '' : this.d.t('voiceListening'));
-      },
-      onFinal: (text) => this.onFinal(text),
-      onEnd: (why) => this.onEnd(why),
-    });
-    this.partial.textContent = this.d.t('voiceListening');
-    this.clock.textContent = formatDuration(0);
-    const started = this.session.startedAt;
-    this.ticker = setInterval(() => (this.clock.textContent = formatDuration(Date.now() - started)), 500);
+  /** The speech language now: the person's pick, or Chrome's. */
+  get lang(): string {
+    return this.prefs.lang || defaultLang(this.d.uiLang);
   }
 
-  /** Stops and keeps what was said. */
+  /** Dictate: words go into the message box until stopped or sent. */
+  dictate(): void {
+    if (this.kind || !this.d.speech.available()) return;
+    this.kind = 'dictate';
+    this.detached = false;
+    this.boxBase = this.d.input.value.trim();
+    this.open();
+    this.listen();
+  }
+
+  /** Talk to Hibi: a spoken back-and-forth until the person ends it. */
+  startTalk(): void {
+    if (this.kind || !this.d.speech.available()) return;
+    this.kind = 'talk';
+    this.queue = [];
+    this.open();
+    if (this.d.busy()) this.setTalk('working');
+    else this.listen();
+  }
+
+  /** Dictate: stops and keeps what was said. Talk: ends the person's turn now. */
   stop(): void {
+    if (this.kind === 'talk') {
+      if (this.talkState === 'listening') this.session?.stop();
+      else this.close();
+      return;
+    }
     this.session?.stop();
   }
 
-  /** Stops and drops what was not finished. */
+  /** Stops everything; dictation puts the message box back as it was. */
   cancel(): void {
+    if (this.kind === 'talk') return this.close();
     this.session?.cancel();
   }
 
-  private setListening(on: boolean): void {
-    this.d.mic.classList.toggle('on', on);
-    this.d.mic.setAttribute('aria-pressed', String(on));
-    const key = on ? 'voiceStop' : 'voiceStart';
-    this.d.mic.title = this.d.t(key);
-    this.d.mic.dataset.tip = this.d.mic.title;
-    this.d.mic.setAttribute('aria-label', this.d.mic.title);
-    this.live.hidden = !on;
-    for (const b of this.opts.querySelectorAll('button')) b.disabled = on;
+  /** The person is sending the message box: stop dictating and leave the
+   *  box (which already holds what was said) to the send. */
+  detach(): void {
+    if (this.kind !== 'dictate' || !this.session) return;
+    this.detached = true;
+    this.session.cancel();
   }
 
-  private onFinal(text: string): void {
-    this.heard.push(text);
-    if (this.prefs.mode === 'dictation') this.dictationCard().querySelector('.said')!.textContent = this.heard.join(' ');
-    if (this.prefs.mode === 'translation') this.translator.push(text);
+  /** Hibi wrote a reply: in a conversation, say it out loud. */
+  reply(text: string): void {
+    if (this.kind !== 'talk') return;
+    const s = speakable(text);
+    if (!s) return;
+    this.queue.push(s);
+    this.setTalk('speaking');
+    void this.drain();
+  }
+
+  /** Talk: cuts Hibi off (or ends the person's turn) and listens again. */
+  private interrupt(): void {
+    if (this.talkState === 'listening') return void this.session?.stop();
+    if (this.talkState === 'speaking') {
+      this.queue = [];
+      this.d.speaker.cancel();
+    }
+  }
+
+  private async drain(): Promise<void> {
+    if (this.saying) return;
+    while (this.kind === 'talk' && this.queue.length) {
+      this.saying = this.d.speaker.speak(this.queue.shift()!, this.lang);
+      await this.saying;
+    }
+    this.saying = null;
+    if (this.kind === 'talk' && this.talkState === 'speaking') {
+      if (this.d.busy()) this.setTalk('working');
+      else this.listen();
+    }
+  }
+
+  private open(): void {
+    this.closeMenu();
+    this.d.bar.hidden = false;
+    this.d.bar.dataset.kind = this.kind ?? '';
+    const btn = this.kind === 'talk' ? this.d.talk : this.d.mic;
+    btn.classList.add('on');
+    btn.setAttribute('aria-pressed', 'true');
+    this.label(btn, this.kind === 'talk' ? 'voiceTalkEnd' : 'voiceStop');
+    this.keepBtn.title = this.d.t(this.kind === 'talk' ? 'voiceTalkNext' : 'voiceStop');
+    this.keepBtn.dataset.tip = this.keepBtn.title;
+    this.keepBtn.setAttribute('aria-label', this.keepBtn.title);
+    const startedAt = Date.now();
+    this.clock.textContent = formatDuration(0);
+    clearInterval(this.ticker);
+    this.ticker = setInterval(() => (this.clock.textContent = formatDuration(Date.now() - startedAt)), 500);
+  }
+
+  private close(): void {
+    const kind = this.kind;
+    this.kind = null;
+    this.talkState = null;
+    this.queue = [];
+    clearInterval(this.ticker);
+    clearTimeout(this.pause);
+    clearTimeout(this.idle);
+    if (kind === 'talk') this.d.speaker.cancel();
+    this.session?.cancel();
+    this.session = null;
+    this.closeMenu();
+    this.d.bar.hidden = true;
+    this.partial.textContent = '';
+    this.status.textContent = '';
+    for (const [b, key] of [
+      [this.d.mic, 'voiceDictate'],
+      [this.d.talk, 'voiceTalk'],
+    ] as const) {
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+      this.label(b, key);
+    }
+  }
+
+  private setTalk(s: TalkState): void {
+    this.talkState = s;
+    this.d.bar.dataset.state = s;
+    this.status.textContent = this.d.t(s === 'listening' ? 'voiceListening' : s === 'working' ? 'voiceTalkWorking' : 'voiceTalkSpeaking');
+    if (s !== 'listening') this.partial.textContent = '';
+  }
+
+  private listen(): void {
+    this.heard = [];
+    if (this.kind === 'talk') {
+      this.setTalk('listening');
+      clearTimeout(this.idle);
+      this.idle = setTimeout(() => this.close(), TALK_IDLE_MS);
+    } else this.status.textContent = '';
+    this.partial.textContent = this.kind === 'talk' ? '' : this.d.t('voiceListening');
+    this.session = this.d.speech.listen({
+      lang: this.lang,
+      // Pauses never end listening: the person stops it, sends, or (in a
+      // conversation) the turn ends after a short quiet.
+      continuous: true,
+      silenceMs: LISTEN_MAX_MS,
+      maxMs: LISTEN_MAX_MS,
+      onPartial: (text) => {
+        this.partial.textContent = text || (this.heard.length || this.kind === 'talk' ? '' : this.d.t('voiceListening'));
+        if (text) this.heardSomething();
+        this.fillBox(text);
+      },
+      onFinal: (text) => {
+        this.heard.push(text);
+        this.heardSomething();
+        this.fillBox();
+      },
+      onEnd: (why) => this.onEnd(why),
+    });
+  }
+
+  /** Talk: each word heard restarts the short wait that ends the turn. */
+  private heardSomething(): void {
+    if (this.kind !== 'talk') return;
+    clearTimeout(this.idle);
+    clearTimeout(this.pause);
+    this.pause = setTimeout(() => this.session?.stop(), TURN_PAUSE_MS);
+  }
+
+  /** Dictate: shows what was said so far in the message box. */
+  private fillBox(partial = ''): void {
+    if (this.kind !== 'dictate' || this.detached) return;
+    const said = [...this.heard, partial].join(' ').replace(/\s+/g, ' ').trim();
+    this.d.input.value = [this.boxBase, said].filter(Boolean).join(' ');
   }
 
   private onEnd(why: EndReason): void {
-    clearInterval(this.ticker);
+    clearTimeout(this.pause);
     this.session = null;
-    this.setListening(false);
-    this.partial.textContent = '';
-    const text = this.heard.join(' ').trim();
+    const text = this.heard.join(' ').replace(/\s+/g, ' ').trim();
     const note = END_NOTE[why];
-    if (note) this.note(note, why === 'denied');
-    else if (!text && why === 'silence') this.note('voiceNothing');
-    if (this.prefs.mode === 'translation') {
-      if (why === 'cancelled') this.translator.reset();
-      else void this.translator.flush();
-      return;
+    if (note) {
+      this.note(note, why === 'denied');
+      if (this.kind === 'dictate' && !this.detached) this.fillBox();
+      return this.close();
     }
-    if (this.prefs.mode === 'dictation') {
-      if (this.card) this.cardActions(this.card, text, false);
-      return;
+    if (this.kind === 'dictate') {
+      if (!this.detached) {
+        if (why === 'cancelled') this.d.input.value = this.boxBase;
+        else {
+          this.fillBox();
+          this.d.input.focus();
+        }
+      }
+      return this.close();
     }
-    // Command: the words go into the message box and, unless the person
-    // cancelled or Hibi is still busy, are sent.
-    if (!text || why === 'cancelled') return;
-    const box = this.d.input;
-    box.value = box.value.trim() ? `${box.value.trim()} ${text}` : text;
-    if (!this.d.busy() && (why === 'stopped' || why === 'silence' || why === 'limit')) this.d.send();
-    else box.focus();
+    if (this.kind !== 'talk' || why === 'cancelled') return;
+    if (!text) return this.listen();
+    this.setTalk('working');
+    this.d.ask(text).then(
+      () => this.afterTurn(),
+      () => this.afterTurn(),
+    );
   }
 
-  private dictationCard(): HTMLElement {
-    if (this.card) return this.card;
-    const card = document.createElement('div');
-    card.className = 'msg voicecard';
-    const label = document.createElement('div');
-    label.className = 'label';
-    label.textContent = this.d.t('voiceDictation');
-    const said = document.createElement('div');
-    said.className = 'said';
-    card.append(label, said);
-    this.d.log.append(card);
-    card.scrollIntoView?.({ block: 'end' });
-    this.card = card;
-    return card;
+  /** Talk: Hibi finished; once its reply is said, listen again. */
+  private afterTurn(): void {
+    if (this.kind !== 'talk') return;
+    if (this.saying || this.queue.length) return;
+    this.listen();
   }
 
-  private showTranslation(r: Translated): void {
-    const card = document.createElement('div');
-    card.className = 'msg voicecard';
-    card.lang = r.to;
-    const said = document.createElement('div');
-    said.className = 'source';
-    said.lang = r.from;
-    said.textContent = r.source;
-    const out = document.createElement('div');
-    out.className = 'said';
-    card.append(said, out);
-    if (r.error) {
-      out.textContent = this.d.t('translateFailed');
-      out.classList.add('failed');
-    } else {
-      out.textContent = r.text;
-      this.cardActions(card, r.text, true);
-    }
-    this.d.log.append(card);
-    card.scrollIntoView?.({ block: 'end' });
-  }
-
-  /** Insert, copy and (for translations) send-as-message, or discard. */
-  private cardActions(card: HTMLElement, text: string, translated: boolean): void {
-    if (!text) {
-      card.remove();
-      return;
-    }
-    const row = document.createElement('div');
-    row.className = 'voice-actions';
-    const status = document.createElement('span');
-    status.className = 'status';
-    const insert = iconButton(this.d.t, 'dictInsert', SVG.insert);
-    insert.addEventListener('click', async () => {
-      const res = await this.d.insert(text).catch((): InsertResult => 'none');
-      status.textContent = this.d.t(INSERT_NOTE[res]);
-      card.dataset.state = res === 'ok' ? 'inserted' : '';
-    });
-    const copy = iconButton(this.d.t, 'dictCopy', SVG.copy);
-    copy.addEventListener('click', async () => {
-      await this.d.copy(text);
-      status.textContent = this.d.t('dictCopied');
-    });
-    row.append(insert, copy);
-    if (translated) {
-      const use = iconButton(this.d.t, 'dictUse', SVG.use);
-      use.addEventListener('click', () => {
-        this.d.input.value = text;
-        this.d.input.focus();
-      });
-      row.append(use);
-    } else {
-      const drop = iconButton(this.d.t, 'dictDiscard', SVG.cancel);
-      drop.addEventListener('click', () => card.remove());
-      row.append(drop);
-    }
-    row.append(status);
-    card.append(row);
+  private label(b: HTMLButtonElement, key: string): void {
+    b.title = this.d.t(key);
+    b.dataset.tip = b.title;
+    b.setAttribute('aria-label', b.title);
   }
 
   private note(key: string, withSetup = false): void {
@@ -362,97 +443,65 @@ export class Voice {
     n.scrollIntoView?.({ block: 'end' });
   }
 
-  private set(p: Partial<VoicePrefs>): void {
-    this.prefs = { ...this.prefs, ...p };
-    if (this.prefs.to === this.prefs.lang) this.prefs.to = prefsFrom({ lang: this.prefs.lang }, this.d.uiLang).to;
-    void this.d.save(this.prefs).catch(() => undefined);
-    this.renderOpts();
-  }
-
-  private renderOpts(): void {
-    const t = this.d.t;
-    const group = document.createElement('div');
-    group.className = 'modes';
-    group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', t('voiceModeLabel'));
-    for (const m of MODES) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mode';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(this.prefs.mode === m));
-      b.textContent = t(MODE_KEY[m]);
-      b.title = t(MODE_KEY[m] + 'Tip');
-      b.dataset.tip = b.title;
-      b.addEventListener('click', () => this.set({ mode: m }));
-      group.append(b);
-    }
-    const langs = document.createElement('div');
-    langs.className = 'langs';
-    langs.append(this.langButton('voiceLang', this.prefs.lang, (lang) => this.set({ lang })));
-    if (this.prefs.mode === 'translation') {
-      const arrow = document.createElement('span');
-      arrow.className = 'arrow';
-      arrow.textContent = '→';
-      arrow.setAttribute('aria-hidden', 'true');
-      langs.append(arrow, this.langButton('voiceTo', this.prefs.to, (to) => this.set({ to })));
-    }
-    const loop = iconButton(t, 'voiceKeepListening', SVG.loop);
-    loop.setAttribute('aria-pressed', String(this.prefs.continuous));
-    loop.classList.toggle('on', this.prefs.continuous);
-    loop.addEventListener('click', () => this.set({ continuous: !this.prefs.continuous }));
-    const close = iconButton(t, 'voiceClose', SVG.close);
-    close.addEventListener('click', () => {
-      this.cancel();
-      this.closeMenu();
-      this.d.bar.hidden = true;
-    });
-    langs.append(loop, close);
-    this.opts.replaceChildren(group, langs);
-    for (const b of this.opts.querySelectorAll('button')) b.disabled = this.listening;
-  }
-
-  /** A language button that opens a short list (no native select). */
-  private langButton(key: string, value: string, pick: (lang: string) => void): HTMLButtonElement {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'lang';
-    b.textContent = LANG_NAMES[value] ?? value;
-    b.title = this.d.t(key);
+  private renderLang(): void {
+    const name = LANG_NAMES[this.lang] ?? this.lang;
+    const b = this.d.langBtn;
+    b.title = `${this.d.t('voiceLang')}: ${name}`;
     b.dataset.tip = b.title;
-    b.setAttribute('aria-label', `${this.d.t(key)}: ${b.textContent}`);
+    b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-haspopup', 'listbox');
-    b.addEventListener('click', () => {
-      const open = this.menu?.dataset.for === key;
-      this.closeMenu();
-      if (open) return;
-      const list = document.createElement('div');
-      list.className = 'langmenu';
-      list.dataset.for = key;
-      list.setAttribute('role', 'listbox');
-      list.setAttribute('aria-label', this.d.t(key));
-      for (const l of SPEECH_LANGS) {
-        const o = document.createElement('button');
-        o.type = 'button';
-        o.setAttribute('role', 'option');
-        o.setAttribute('aria-selected', String(l === value));
-        o.lang = l;
-        o.textContent = LANG_NAMES[l];
-        o.addEventListener('click', () => {
-          this.closeMenu();
-          pick(l);
-        });
-        list.append(o);
-      }
-      this.menu = list;
-      this.d.bar.append(list);
-      (list.querySelector('[aria-selected="true"]') as HTMLElement | null)?.focus();
-    });
-    return b;
+    b.setAttribute('aria-expanded', String(this.menu !== null));
+  }
+
+  /** The language list (no native select). "Chrome's language" comes first. */
+  private toggleMenu(): void {
+    if (this.menu) return this.closeMenu();
+    const list = document.createElement('div');
+    list.className = 'langmenu';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', this.d.t('voiceLang'));
+    const auto = defaultLang(this.d.uiLang);
+    const options: [string, string][] = [['', this.d.t('voiceLangAuto', LANG_NAMES[auto] ?? auto)], ...SPEECH_LANGS.map((l): [string, string] => [l, LANG_NAMES[l]])];
+    for (const [value, name] of options) {
+      const o = document.createElement('button');
+      o.type = 'button';
+      o.setAttribute('role', 'option');
+      o.setAttribute('aria-selected', String(value === this.prefs.lang));
+      o.dataset.lang = value || 'auto';
+      if (value) o.lang = value;
+      o.textContent = name;
+      o.addEventListener('click', () => {
+        this.closeMenu();
+        this.pick(value);
+      });
+      list.append(o);
+    }
+    this.menu = list;
+    this.d.menuHost.append(list);
+    this.d.langBtn.setAttribute('aria-expanded', 'true');
+    (list.querySelector('[aria-selected="true"]') as HTMLElement | null)?.focus();
+  }
+
+  private pick(lang: string): void {
+    const changed = this.lang !== (lang || defaultLang(this.d.uiLang));
+    this.prefs = { lang };
+    void this.d.save(this.prefs).catch(() => undefined);
+    this.renderLang();
+    // Listening goes on in the new language.
+    if (changed && this.session && (this.kind === 'dictate' || this.talkState === 'listening')) {
+      const s = this.session;
+      this.session = null;
+      if (this.kind === 'dictate') this.boxBase = this.d.input.value.trim();
+      const kind = this.kind;
+      s.cancel();
+      this.kind = kind;
+      this.listen();
+    }
   }
 
   private closeMenu(): void {
     this.menu?.remove();
     this.menu = null;
+    this.d.langBtn.setAttribute('aria-expanded', 'false');
   }
 }

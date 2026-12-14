@@ -161,47 +161,14 @@
   "allowSites": {
     "message": "允许 Hibi 使用网站"
   },
-  "voiceStart": {
-    "message": "和 Hibi 说话（按住说话，或点一下开始）"
-  },
   "voiceStop": {
-    "message": "停止并保留刚才说的"
+    "message": "停止听写"
   },
   "voiceCancel": {
     "message": "取消"
   },
-  "voiceClose": {
-    "message": "关闭语音"
-  },
-  "voiceModeLabel": {
-    "message": "说的话用来做什么"
-  },
-  "voiceCommand": {
-    "message": "指令"
-  },
-  "voiceCommandTip": {
-    "message": "按你说的去做"
-  },
-  "voiceDictation": {
-    "message": "听写"
-  },
-  "voiceDictationTip": {
-    "message": "先放在这里，等你点“插入”才填进网页输入框"
-  },
-  "voiceTranslation": {
-    "message": "翻译"
-  },
-  "voiceTranslationTip": {
-    "message": "每说完一句就翻译"
-  },
   "voiceLang": {
     "message": "说话语言"
-  },
-  "voiceTo": {
-    "message": "翻译成"
-  },
-  "voiceKeepListening": {
-    "message": "停顿时也继续听"
   },
   "voiceListening": {
     "message": "正在听…"
@@ -224,24 +191,6 @@
   "voiceNothing": {
     "message": "没有听到声音，请再试一次。"
   },
-  "dictInsert": {
-    "message": "插入网页输入框"
-  },
-  "dictCopy": {
-    "message": "复制"
-  },
-  "dictUse": {
-    "message": "作为消息发给 Hibi"
-  },
-  "dictDiscard": {
-    "message": "丢弃"
-  },
-  "dictCopied": {
-    "message": "已复制"
-  },
-  "dictInserted": {
-    "message": "已插入，没有提交任何内容。"
-  },
   "dictNoField": {
     "message": "请先点一下网页上的输入框，再点“插入”。"
   },
@@ -253,9 +202,6 @@
   },
   "dictSiteOff": {
     "message": "这个网站的 Hibi 已关闭。"
-  },
-  "translateFailed": {
-    "message": "这一段无法翻译。"
   },
   "micTitle": {
     "message": "让 Hibi 使用麦克风"
@@ -301,5 +247,26 @@
   },
   "newChat": {
     "message": "新对话"
+  },
+  "voiceDictate": {
+    "message": "听写"
+  },
+  "voiceTalk": {
+    "message": "跟 Hibi 对话"
+  },
+  "voiceTalkEnd": {
+    "message": "结束对话"
+  },
+  "voiceTalkNext": {
+    "message": "我说完了（或跳过 Hibi 的回复）"
+  },
+  "voiceTalkWorking": {
+    "message": "Hibi 处理中…"
+  },
+  "voiceTalkSpeaking": {
+    "message": "Hibi 说话中…"
+  },
+  "voiceLangAuto": {
+    "message": "跟 Chrome 一样（$1）"
   }
 }

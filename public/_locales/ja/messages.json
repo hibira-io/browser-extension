@@ -161,47 +161,14 @@
   "allowSites": {
     "message": "Web サイトで Hibi を許可"
   },
-  "voiceStart": {
-    "message": "Hibi に話しかける（長押しで話す、クリックで開始）"
-  },
   "voiceStop": {
-    "message": "止めて、話した内容を残す"
+    "message": "音声入力を止める"
   },
   "voiceCancel": {
     "message": "キャンセル"
   },
-  "voiceClose": {
-    "message": "音声を閉じる"
-  },
-  "voiceModeLabel": {
-    "message": "話した言葉の使い道"
-  },
-  "voiceCommand": {
-    "message": "指示"
-  },
-  "voiceCommandTip": {
-    "message": "話した内容を Hibi が実行します"
-  },
-  "voiceDictation": {
-    "message": "音声入力"
-  },
-  "voiceDictationTip": {
-    "message": "「挿入」を押すまでここに残し、ページの入力欄に入れます"
-  },
-  "voiceTranslation": {
-    "message": "翻訳"
-  },
-  "voiceTranslationTip": {
-    "message": "一文話し終えるごとに翻訳します"
-  },
   "voiceLang": {
     "message": "話す言語"
-  },
-  "voiceTo": {
-    "message": "翻訳先"
-  },
-  "voiceKeepListening": {
-    "message": "間が空いても聞き続ける"
   },
   "voiceListening": {
     "message": "聞いています…"
@@ -224,24 +191,6 @@
   "voiceNothing": {
     "message": "聞き取れませんでした。もう一度お試しください。"
   },
-  "dictInsert": {
-    "message": "ページの入力欄に挿入"
-  },
-  "dictCopy": {
-    "message": "コピー"
-  },
-  "dictUse": {
-    "message": "Hibi へのメッセージにする"
-  },
-  "dictDiscard": {
-    "message": "破棄"
-  },
-  "dictCopied": {
-    "message": "コピーしました"
-  },
-  "dictInserted": {
-    "message": "挿入しました。何も送信していません。"
-  },
   "dictNoField": {
     "message": "先にページの入力欄をクリックしてから「挿入」を押してください。"
   },
@@ -253,9 +202,6 @@
   },
   "dictSiteOff": {
     "message": "このサイトでは Hibi がオフです。"
-  },
-  "translateFailed": {
-    "message": "この部分は翻訳できませんでした。"
   },
   "micTitle": {
     "message": "Hibi にマイクの使用を許可"
@@ -301,5 +247,26 @@
   },
   "newChat": {
     "message": "新しい会話"
+  },
+  "voiceDictate": {
+    "message": "音声入力"
+  },
+  "voiceTalk": {
+    "message": "Hibi と話す"
+  },
+  "voiceTalkEnd": {
+    "message": "会話を終える"
+  },
+  "voiceTalkNext": {
+    "message": "話し終えた（または Hibi の返答をスキップ）"
+  },
+  "voiceTalkWorking": {
+    "message": "Hibi が作業中…"
+  },
+  "voiceTalkSpeaking": {
+    "message": "Hibi が話しています…"
+  },
+  "voiceLangAuto": {
+    "message": "Chrome と同じ（$1）"
   }
 }
