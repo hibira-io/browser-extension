@@ -4,13 +4,9 @@
 #
 # No secret is stored: GitHub signs in to Google Cloud with Workload Identity
 # Federation and acts as a service account that the publisher added in the
-# Developer Dashboard (Account > Service account). Set these repository
-# variables (not secrets):
-#   CWS_PUBLISHER_ID     the publisher ID (Dashboard > Publisher > Settings)
-#   CWS_ITEM_ID          the item's extension ID
-#   GCP_WIF_PROVIDER     projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
-#   GCP_SERVICE_ACCOUNT  the service account's email
-# Until CWS_PUBLISHER_ID is set, the job does nothing.
+# Developer Dashboard (Account > Service account). scripts/setup-webstore-gcp.sh
+# made the Google Cloud side. None of the IDs below is a secret; repository
+# variables of the same names override them.
 name: webstore
 on:
   workflow_run:
@@ -30,13 +26,19 @@ permissions:
   contents: read
   id-token: write
 
+env:
+  CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID || '979c621e-45ba-4111-9356-f6b0c05b5e57' }}
+  CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID || 'cbbieifolihblbegbljpbmogcibdgjmh' }}
+  GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER || 'projects/940232127459/locations/global/workloadIdentityPools/github/providers/browser-extension' }}
+  GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT || 'hibi-webstore@pusher-512406.iam.gserviceaccount.com' }}
+
 concurrency:
   group: webstore
   cancel-in-progress: false
 
 jobs:
   upload:
-    if: ${{ vars.CWS_PUBLISHER_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Which release
@@ -56,15 +58,15 @@ jobs:
       - id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/chromewebstore
       - name: Upload and submit
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
-          PUB: ${{ vars.CWS_PUBLISHER_ID }}
-          ITEM: ${{ vars.CWS_ITEM_ID }}
+          PUB: ${{ env.CWS_PUBLISHER_ID }}
+          ITEM: ${{ env.CWS_ITEM_ID }}
           PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         run: |
           set -euo pipefail

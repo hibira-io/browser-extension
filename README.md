@@ -53,7 +53,7 @@ The demo build adds the `tabs` permission and grants `northwind.example` up fron
 
 ## Release
 
-Bump `version` in `package.json` and `public/manifest.json`, then publish a GitHub Release `vX.Y.Z`. CI attaches `hibi-extension-X.Y.Z.zip` to the release, then `webstore.yml` uploads it to the Chrome Web Store and submits it for review (Chrome Web Store API v2, signed in with Workload Identity Federation as a service account linked in the Developer Dashboard, so no secret is stored; the repository variables it needs are listed in the workflow). Run `webstore` by hand to upload an existing release.
+Bump `version` in `package.json` and `public/manifest.json`, then publish a GitHub Release `vX.Y.Z`. CI attaches `hibi-extension-X.Y.Z.zip` to the release, then `webstore.yml` uploads it to the Chrome Web Store and submits it for review (Chrome Web Store API v2, signed in with Workload Identity Federation as a service account linked in the Developer Dashboard, so no secret is stored; its IDs are in the workflow, and `scripts/setup-webstore-gcp.sh` made the Google Cloud side). Run `webstore` by hand to upload an existing release.
 
 ## 中文摘要
 
