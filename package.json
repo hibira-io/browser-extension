@@ -12,13 +12,25 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shots": "bash scripts/shots.sh",
-    "promo": "node scripts/promo.cjs"
+    "promo": "node scripts/promo.cjs",
+    "build:social": "node scripts/build-social.mjs",
+    "e2e:editors": "node e2e/social/editors.cjs"
   },
   "devDependencies": {
+    "@lexical/history": "0.54.0",
+    "@lexical/plain-text": "0.54.0",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-placeholder": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "@types/chrome": "0.0.287",
+    "draft-js": "0.11.7",
     "esbuild": "0.24.2",
     "jsdom": "25.0.1",
+    "lexical": "0.54.0",
     "playwright": "1.63.0",
+    "quill": "2.0.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "typescript": "5.7.2",
     "vitest": "2.1.8"
   }
