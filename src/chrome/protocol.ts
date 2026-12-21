@@ -32,3 +32,13 @@ export interface ImageCall {
 export type ImageReply = { kind: 'data'; media_type: string; data: string } | { kind: 'rect'; x: number; y: number; w: number; h: number; dpr: number };
 
 export type PageReply = { ok: true; value: unknown } | { ok: false; error: string };
+
+/** Gets an element ready for real (debugger) input: scrolled into view and
+ *  outlined, and for typing focused with its text selected (clear) or the
+ *  caret at the end. Replies with an Aim; mode text replies with the
+ *  field's current text, to check what typing did. */
+export interface AimCall {
+  hibi: 'aim';
+  ref: string;
+  mode: 'point' | 'focus' | 'select' | 'end' | 'text';
+}

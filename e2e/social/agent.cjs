@@ -89,14 +89,17 @@ const ASK = process.env.ASK ?? `Post this on X, LinkedIn, Facebook and Bluesky (
   for (let i = 0; i < tabs.length; i++) await tabs[i].screenshot({ path: `${OUT}/${SITES[i]}.png` }).catch(() => {});
   const got = await (await fetch(`http://127.0.0.1:${PORT}/_all`)).json();
   const media = await (await fetch(`http://127.0.0.1:${PORT}/_media`)).json();
+  const input = await (await fetch(`http://127.0.0.1:${PORT}/_input`)).json();
   let pass = 0;
   const LIMIT = { 'x.example': 280, 'bsky.example': 300 };
   for (const h of SITES) {
     const t = got[h][0] ?? '';
     const pic = !process.env.PICTURE || (media[h][0] ?? []).some((m) => m.startsWith(path.basename(process.env.PICTURE)));
-    const ok = pic && got[h].length === 1 && (process.env.LOOSE ? t.length > 0 && [...t].length <= (LIMIT[h] ?? 1e9) : t.trim() === POST.trim());
+    // REAL=1: the text and the Post click must come from real input.
+    const real = !process.env.REAL || (input[h][0]?.typed === true && input[h][0]?.clicked === true);
+    const ok = real && pic && got[h].length === 1 && (process.env.LOOSE ? t.length > 0 && [...t].length <= (LIMIT[h] ?? 1e9) : t.trim() === POST.trim());
     if (ok) pass++;
-    console.log(h, ok ? 'PASS' : 'FAIL', [...t].length, JSON.stringify(got[h]), JSON.stringify(media[h] ?? []));
+    console.log(h, ok ? 'PASS' : 'FAIL', [...t].length, JSON.stringify(got[h]), JSON.stringify(media[h] ?? []), JSON.stringify(input[h]?.[0] ?? {}));
   }
   console.log(`RESULT ${pass}/4 posted correctly, ${approvals} approvals, ${Math.round((Date.now() - t0) / 1000)}s`);
   await ctx.close();

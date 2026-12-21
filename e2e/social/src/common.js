@@ -1,5 +1,12 @@
+// Whether the text and the Post click came from real input (a person's
+// keyboard and mouse, or Chrome's debugger input) or from page scripts.
+const input = { typed: null, clicked: null };
+document.addEventListener('beforeinput', (e) => { if (e.inputType.startsWith('insert')) input.typed = input.typed === false ? false : e.isTrusted; }, true);
+document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button,[role=button]')) input.clicked = e.isTrusted; }, true);
+
 export async function send(text, media = []) {
-  const r = await fetch('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, media: media.map((f) => `${f.name} (${f.type}, ${f.size} B)`) }) });
+  const r = await fetch('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, media: media.map((f) => `${f.name} (${f.type}, ${f.size} B)`), input: { ...input } }) });
+  input.typed = null;
   return r.ok;
 }
 export function feed(el, items) {
