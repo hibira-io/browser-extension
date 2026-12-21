@@ -30,6 +30,12 @@ async function pageRefusal(page: PageAdapter): Promise<Check | null> {
 
 /** The built-in tools over page. */
 /** The built-in tools; lang is the language of the approval summaries. */
+/** Characters as people count them (an emoji is one). */
+function chars(text: string): number {
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(t: string): Iterable<unknown> } }).Segmenter;
+  return Seg ? Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(text)).length : Array.from(text).length;
+}
+
 export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): Tool[] {
   const describeOr = async (ref: string) => {
     const t = await page.describe(ref);
@@ -82,7 +88,8 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       run: async (i) => {
         await page.type(str(i.ref, 20), str(i.text, 5000), { clear: i.clear !== false, submit: i.submit === true });
         await page.settle();
-        return i.submit ? 'Typed and pressed Enter. Read the page to see what changed.' : 'Typed.';
+        // Its exact length, for post limits (X 280, Bluesky 300): models miscount.
+        return i.submit ? 'Typed and pressed Enter. Read the page to see what changed.' : `Typed ${chars(str(i.text, 5000))} characters.`;
       },
     },
     {

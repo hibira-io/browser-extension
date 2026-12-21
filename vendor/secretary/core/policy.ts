@@ -53,6 +53,10 @@ const SUBMIT_WORDS =
  *  Bluesky "Compose new post"): nothing is sent until its Post button. */
 const COMPOSER_OPENER = /^(start a (new )?post|compose( a)?( new)? (post|tweet)|new (post|tweet|thread)|write a (new )?post)$|^(撰寫|新)貼文$|^写帖子$|^新しい投稿$|^새 게시물$/i;
 
+/** A composer's photo/media button (LinkedIn "Add media", X "Add photos or
+ *  video"): it opens the file step of the post being written, sends nothing. */
+const MEDIA_OPENER = /^(add (a )?(media|photos?|images?|pictures?|videos?)( or (a )?videos?)?|photo\/video|media)$|^新增(相片|照片|圖片)(或影片)?$|^(相片|照片)\/影片$|^添加(照片|图片|媒体)$|^写真(\/動画)?を追加$|^사진\/동영상( 추가)?$/i;
+
 /** Whether the page itself is a sign-in, sign-up or password page. */
 export function authPage(path: string, title: string, hasPasswordField: boolean): boolean {
   return hasPasswordField || AUTH_PATH.test(path) || AUTH_WORDS.test(title);
@@ -78,7 +82,7 @@ export function decideClick(t: Target): Decision {
     return RUN;
   }
   if (isSubmit(t)) return ask('sends the form');
-  if (SUBMIT_WORDS.test(t.name) && !opensSomething(t) && !COMPOSER_OPENER.test(t.name.trim())) return ask('sends something');
+  if (SUBMIT_WORDS.test(t.name) && !opensSomething(t) && !COMPOSER_OPENER.test(t.name.trim()) && !MEDIA_OPENER.test(t.name.trim())) return ask('sends something');
   return RUN;
 }
 

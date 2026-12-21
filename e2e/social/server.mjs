@@ -28,12 +28,13 @@ await build({
 copyFileSync(new URL('../../node_modules/quill/dist/quill.snow.css', import.meta.url), `${out}/quill.snow.css`);
 
 const posts = Object.fromEntries(Object.keys(SITES).map((h) => [h, []]));
+const media = Object.fromEntries(Object.keys(SITES).map((h) => [h, []]));
 const css = (s) => `body{margin:0;font:15px/1.4 system-ui,sans-serif;background:${s.bg};color:${s.fg}}main{max-width:600px;margin:20px auto;padding:0 16px}
 .composer{border:1px solid #8884;border-radius:12px;padding:12px;margin-bottom:16px}.draft{min-height:60px}.bar{display:flex;justify-content:flex-end;gap:12px;align-items:center;margin-top:8px}
 button,.fbpost{padding:8px 16px;border-radius:99px;border:0;background:#1d9bf0;color:#fff;cursor:pointer}button:disabled,.fbpost[aria-disabled=true]{opacity:.5;cursor:default}
 .share-box{width:100%;text-align:left;background:#fff;color:#555;border:1px solid #ccc}.modal{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:520px;background:#fff;color:#000;border-radius:12px;box-shadow:0 8px 40px #0005;padding:16px}
 .lex,#ed .ql-editor,#ed .ProseMirror{min-height:120px;border:1px solid #ddd;border-radius:8px;padding:8px;outline:none}.x{float:right;background:#eee;color:#000}
-.post{border-bottom:1px solid #8884;padding:12px 0;white-space:pre-wrap}.toast{position:fixed;bottom:20px;left:20px;background:#1d9bf0;color:#fff;padding:10px 16px;border-radius:8px}.over{color:red}`;
+.media{background:none;color:inherit;font-size:18px;padding:4px 8px}.attached{font-size:13px;color:#888}.post{border-bottom:1px solid #8884;padding:12px 0;white-space:pre-wrap}.toast{position:fixed;bottom:20px;left:20px;background:#1d9bf0;color:#fff;padding:10px 16px;border-radius:8px}.over{color:red}`;
 
 createServer((req, res) => {
   const host = (req.headers.host ?? '').split(':')[0];
@@ -41,8 +42,9 @@ createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const json = (v) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v));
   if (url.pathname === '/_all') return json(posts);
+  if (url.pathname === '/_media') return json(media);
   if (url.pathname === '/_reset') {
-    for (const k in posts) posts[k] = [];
+    for (const k in posts) (posts[k] = []), (media[k] = []);
     return res.writeHead(204).end();
   }
   if (!s) return res.writeHead(404).end('unknown site');
@@ -51,7 +53,9 @@ createServer((req, res) => {
     let b = '';
     req.on('data', (c) => (b += c));
     req.on('end', () => {
-      posts[host].unshift(JSON.parse(b).text);
+      const p = JSON.parse(b);
+      posts[host].unshift(p.text);
+      media[host].unshift(p.media ?? []);
       res.writeHead(201).end();
     });
     return;

@@ -2,7 +2,8 @@
 // ask to post the same text on X, LinkedIn, Facebook and Bluesky (open in
 // tabs), every approval card accepted. Passes when each site received the
 // text once (LOOSE=1: any text within the site's limit, for asks that need
-// shortening). FOLLOWUP="a|b" sends more messages after each answer.
+// shortening). PICTURE=file.png puts it in the person's chosen folder and
+// checks every post carries it. FOLLOWUP="a|b" sends more messages after each answer.
 //
 //   cd ../pusher-server && go run ./cmd/secretary-local &      # real model
 //   DEMO_TURN_URL=http://127.0.0.1:8099/secretary/v1/turn node demo/server.mjs &
@@ -41,6 +42,21 @@ const ASK = process.env.ASK ?? `Post this on X, LinkedIn, Facebook and Bluesky (
     await panel.click('#gate button');
     await panel.waitForSelector('#ask:not([hidden])', { timeout: 20000 });
   }
+  if (process.env.PICTURE) {
+    // The person's chosen folder, with one picture in it: a stand-in for
+    // Chrome's folder picker over the panel's own private storage.
+    const png = fs.readFileSync(process.env.PICTURE).toString('base64');
+    await panel.evaluate(async ([name, b64]) => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle('Launch', { create: true });
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      await w.close();
+      window.showDirectoryPicker = async () => dir;
+    }, [path.basename(process.env.PICTURE), png]);
+    await panel.click('#folderBtn');
+    await panel.waitForSelector('#folder:not([hidden])');
+  }
   await panel.fill('#input', ASK);
   await panel.click('#send');
   const t0 = Date.now(); let approvals = 0; const cards = [];
@@ -72,13 +88,15 @@ const ASK = process.env.ASK ?? `Post this on X, LinkedIn, Facebook and Bluesky (
   await panel.screenshot({ path: `${OUT}/panel.png`, fullPage: true });
   for (let i = 0; i < tabs.length; i++) await tabs[i].screenshot({ path: `${OUT}/${SITES[i]}.png` }).catch(() => {});
   const got = await (await fetch(`http://127.0.0.1:${PORT}/_all`)).json();
+  const media = await (await fetch(`http://127.0.0.1:${PORT}/_media`)).json();
   let pass = 0;
   const LIMIT = { 'x.example': 280, 'bsky.example': 300 };
   for (const h of SITES) {
     const t = got[h][0] ?? '';
-    const ok = got[h].length === 1 && (process.env.LOOSE ? t.length > 0 && [...t].length <= (LIMIT[h] ?? 1e9) : t.trim() === POST.trim());
+    const pic = !process.env.PICTURE || (media[h][0] ?? []).some((m) => m.startsWith(path.basename(process.env.PICTURE)));
+    const ok = pic && got[h].length === 1 && (process.env.LOOSE ? t.length > 0 && [...t].length <= (LIMIT[h] ?? 1e9) : t.trim() === POST.trim());
     if (ok) pass++;
-    console.log(h, ok ? 'PASS' : 'FAIL', [...t].length, JSON.stringify(got[h]));
+    console.log(h, ok ? 'PASS' : 'FAIL', [...t].length, JSON.stringify(got[h]), JSON.stringify(media[h] ?? []));
   }
   console.log(`RESULT ${pass}/4 posted correctly, ${approvals} approvals, ${Math.round((Date.now() - t0) / 1000)}s`);
   await ctx.close();

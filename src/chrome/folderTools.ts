@@ -31,10 +31,10 @@ export function folderTools(page: ExtensionPage): Tool[] {
     },
     {
       name: 'attach_file',
-      description: 'Puts a file from the chosen folder into a file field on the page (role file in read_page), by its ref and the file path from list_files. Submitting the form afterwards waits for approval as usual.',
+      description: "Puts a file from the chosen folder into the page, by a ref and the file path from list_files: a file field (role file in read_page), or on a post composer (X, LinkedIn, Facebook, Bluesky...) its text box or its photo/media button. If it says the box takes no files (LinkedIn), click the composer's photo/media button once, read_page, and attach to the file step it shows. To post the same picture on several sites, attach it on each. Submitting afterwards waits for approval as usual.",
       inputSchema: {
         type: 'object',
-        properties: { ref: { type: 'string', description: 'The file field from read_page.' }, path: { type: 'string', description: 'Path from list_files.' } },
+        properties: { ref: { type: 'string', description: "A file field, or a composer's text box or photo button, from read_page." }, path: { type: 'string', description: 'Path from list_files.' } },
         required: ['ref', 'path'],
       },
       run: async (i) => {
