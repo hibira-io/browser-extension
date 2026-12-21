@@ -29,6 +29,7 @@ copyFileSync(new URL('../../node_modules/quill/dist/quill.snow.css', import.meta
 
 const posts = Object.fromEntries(Object.keys(SITES).map((h) => [h, []]));
 const media = Object.fromEntries(Object.keys(SITES).map((h) => [h, []]));
+const input = Object.fromEntries(Object.keys(SITES).map((h) => [h, []]));
 const css = (s) => `body{margin:0;font:15px/1.4 system-ui,sans-serif;background:${s.bg};color:${s.fg}}main{max-width:600px;margin:20px auto;padding:0 16px}
 .composer{border:1px solid #8884;border-radius:12px;padding:12px;margin-bottom:16px}.draft{min-height:60px}.bar{display:flex;justify-content:flex-end;gap:12px;align-items:center;margin-top:8px}
 button,.fbpost{padding:8px 16px;border-radius:99px;border:0;background:#1d9bf0;color:#fff;cursor:pointer}button:disabled,.fbpost[aria-disabled=true]{opacity:.5;cursor:default}
@@ -43,8 +44,9 @@ createServer((req, res) => {
   const json = (v) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v));
   if (url.pathname === '/_all') return json(posts);
   if (url.pathname === '/_media') return json(media);
+  if (url.pathname === '/_input') return json(input);
   if (url.pathname === '/_reset') {
-    for (const k in posts) (posts[k] = []), (media[k] = []);
+    for (const k in posts) (posts[k] = []), (media[k] = []), (input[k] = []);
     return res.writeHead(204).end();
   }
   if (!s) return res.writeHead(404).end('unknown site');
@@ -56,6 +58,7 @@ createServer((req, res) => {
       const p = JSON.parse(b);
       posts[host].unshift(p.text);
       media[host].unshift(p.media ?? []);
+      input[host].unshift(p.input ?? {});
       res.writeHead(201).end();
     });
     return;

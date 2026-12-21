@@ -4,7 +4,7 @@
 // message from the panel.
 
 import { LocalPage } from '../../vendor/secretary/core/page';
-import { PAGE_METHODS, type AttachCall, type ImageCall, type ImageReply, type PageCall, type PageReply } from '../chrome/protocol';
+import { PAGE_METHODS, type AimCall, type AttachCall, type ImageCall, type ImageReply, type PageCall, type PageReply } from '../chrome/protocol';
 
 declare global {
   interface Window {
@@ -15,9 +15,16 @@ declare global {
 if (!window.__hibiPage) {
   const page = new LocalPage('Hibi', '#c8102e');
   window.__hibiPage = page;
-  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall, sender, reply: (r: PageReply) => void) => {
+  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall | AimCall, sender, reply: (r: PageReply) => void) => {
     if (msg?.hibi === 'image' && sender.id === chrome.runtime.id) {
       image(page, msg.ref).then(
+        (value) => reply({ ok: true, value }),
+        (e: unknown) => reply({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+      );
+      return true;
+    }
+    if (msg?.hibi === 'aim' && sender.id === chrome.runtime.id) {
+      aim(page, msg).then(
         (value) => reply({ ok: true, value }),
         (e: unknown) => reply({ ok: false, error: e instanceof Error ? e.message : String(e) }),
       );
@@ -40,6 +47,60 @@ if (!window.__hibiPage) {
       );
     return true;
   });
+}
+
+// Gets an element ready for the panel's real mouse and keyboard input (see
+// chrome/realInput.ts). The point is the middle of the element's visible
+// part; hits says whether a click there lands on the element, not on
+// something covering it (a cookie banner, a toast), so the panel never
+// clicks a control the person did not approve.
+async function aim(page: LocalPage, msg: AimCall): Promise<unknown> {
+  const el = page.refs.get(msg.ref);
+  if (!el) throw new Error(`no element ${msg.ref} on the page now; call read_page again`);
+  if (msg.mode === 'text') return fieldText(el);
+  await page.point(msg.ref, 900);
+  const r = el.getBoundingClientRect();
+  const left = Math.max(0, r.left), top = Math.max(0, r.top);
+  const right = Math.min(innerWidth, r.right), bottom = Math.min(innerHeight, r.bottom);
+  if (right - left < 1 || bottom - top < 1) return { x: 0, y: 0, hits: false, kind: kindOf(el) };
+  const x = (left + right) / 2, y = (top + bottom) / 2;
+  const hits = lands(document.elementFromPoint(x, y), el);
+  if (msg.mode !== 'point' && el instanceof HTMLElement) {
+    el.focus({ preventScroll: true });
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (msg.mode === 'select') el.select();
+      else if (msg.mode === 'end') el.setSelectionRange(el.value.length, el.value.length);
+    } else if (el.isContentEditable && msg.mode !== 'focus') {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (msg.mode === 'end') range.collapse(false);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+  }
+  return { x, y, hits, kind: kindOf(el) };
+}
+
+/** Whether a click on hit reaches el (hit is el, inside it, or in its shadow tree, or its label). */
+function lands(hit: Element | null, el: Element): boolean {
+  for (let n: Element | null = hit; n; ) {
+    if (n === el) return true;
+    if (n instanceof HTMLLabelElement && n.control === el) return true;
+    n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host ?? null);
+  }
+  return false;
+}
+
+function kindOf(el: Element): 'input' | 'multiline' | 'other' {
+  if (el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) return 'multiline';
+  if (el instanceof HTMLInputElement) return 'input';
+  return 'other';
+}
+
+function fieldText(el: Element): string {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
+  return (el as HTMLElement).innerText ?? el.textContent ?? '';
 }
 
 // Puts a file from the person's chosen folder into the page, as if the

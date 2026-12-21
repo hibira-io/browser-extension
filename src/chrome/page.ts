@@ -8,7 +8,8 @@
 import type { PageAdapter, PageSignals } from '../../vendor/secretary/core/page';
 import type { Expectation } from '../../vendor/secretary/core/dom';
 import type { Target } from '../../vendor/secretary/core/policy';
-import type { AttachCall, ImageCall, ImageReply, PageCall, PageMethod, PageReply } from './protocol';
+import type { AimCall, AttachCall, ImageCall, ImageReply, PageCall, PageMethod, PageReply } from './protocol';
+import { RealInput, type Aim } from './realInput';
 import { isOn, originPattern } from './sites';
 
 function hostOf(url: string): string {
@@ -27,6 +28,13 @@ export async function whyNot(url: string): Promise<string> {
 }
 
 export class SiteChangedError extends Error {}
+
+let realInput: RealInput | null = null;
+/** The panel's one real-input helper (it tracks which tabs it is attached to). */
+function real(): RealInput {
+  realInput ??= new RealInput();
+  return realInput;
+}
 
 export class ExtensionPage implements PageAdapter {
   /** The tab's URL and title as of the last check; the runner reads them synchronously. */
@@ -144,8 +152,30 @@ export class ExtensionPage implements PageAdapter {
   find(query: string) { return this.call<string>('find', query); }
   describe(ref: string) { return this.call<Target | null>('describe', ref); }
   formFields(ref: string) { return this.call<string[]>('formFields', ref); }
-  click(ref: string) { return this.call<void>('click', ref); }
-  type(ref: string, text: string, opts: { clear?: boolean; submit?: boolean }) { return this.call<void>('type', ref, text, opts); }
+  click(ref: string) {
+    return this.withReal('click', [ref], async () => {
+      const a = await this.aim(ref, 'point');
+      if (!a.hits) return false;
+      await real().click(this.tabId, a);
+      return true;
+    });
+  }
+  type(ref: string, text: string, opts: { clear?: boolean; submit?: boolean }) {
+    return this.withReal('type', [ref, text, opts], async () => {
+      const a = await this.aim(ref, opts.clear === false ? 'end' : 'select');
+      if (a.kind === 'other') return false;
+      const before = await this.aim<string>(ref, 'text');
+      await real().type(this.tabId, a, text);
+      const after = await this.aim<string>(ref, 'text');
+      if (!shows(after, text, a.kind)) {
+        // Nothing arrived (the page took no keyboard input): type the scripted way.
+        if (after === before) return false;
+        throw new Error(`typed, but the field now shows "${after.slice(0, 300)}"; read the page and fix it`);
+      }
+      if (opts.submit) await real().key(this.tabId, 'Enter');
+      return true;
+    });
+  }
   choose(ref: string, value: string) { return this.call<string>('choose', ref, value); }
   scroll(target: string) { return this.call<void>('scroll', target); }
   navigate(url: string) { return this.call<void>('navigate', url); }
@@ -154,9 +184,71 @@ export class ExtensionPage implements PageAdapter {
   unpoint() { this.call<void>('unpoint').catch(() => undefined); }
   settle() { return this.call<void>('settle'); }
   signals() { return this.call<PageSignals>('signals'); }
-  hover(ref: string) { return this.call<void>('hover', ref); }
-  doubleClick(ref: string) { return this.call<void>('doubleClick', ref); }
-  pressKey(ref: string, key: string) { return this.call<void>('pressKey', ref, key); }
+  hover(ref: string) {
+    return this.withReal('hover', [ref], async () => {
+      const a = await this.aim(ref, 'point');
+      if (!a.hits) return false;
+      await real().hover(this.tabId, a);
+      await sleep(800);
+      return true;
+    });
+  }
+  doubleClick(ref: string) {
+    return this.withReal('doubleClick', [ref], async () => {
+      const a = await this.aim(ref, 'point');
+      if (!a.hits) return false;
+      await real().click(this.tabId, a, 2);
+      return true;
+    });
+  }
+  pressKey(ref: string, key: string) {
+    return this.withReal('pressKey', [ref, key], async () => {
+      if (ref) await this.aim(ref, 'focus');
+      await real().key(this.tabId, key);
+      return true;
+    });
+  }
+
+  /** Asks the content script to get an element ready for real input. */
+  private async aim<T = Aim>(ref: string, mode: AimCall['mode']): Promise<T> {
+    const msg: AimCall = { hibi: 'aim', ref, mode };
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
+    if (!reply) throw new Error('the page did not answer; read the page again');
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.value as T;
+  }
+
+  /**
+   * Runs a write with real mouse and keyboard input (see realInput.ts).
+   * act returns false, before sending any input, when the scripted way fits
+   * better (the element is covered, or it is not a text box); the method
+   * then runs the scripted way, as it does when Chrome can't attach (DevTools
+   * open on the tab) or the person cancelled the debugging bar.
+   */
+  private async withReal(method: PageMethod, args: unknown[], act: () => Promise<boolean>): Promise<void> {
+    if (!real().available) return this.call<void>(method, ...args);
+    if (this.uncertain) return this.call<void>(method, ...args);
+    await this.ready();
+    try {
+      await real().use(this.tabId);
+    } catch {
+      return this.call<void>(method, ...args);
+    }
+    const before = this.current.url;
+    let done: boolean;
+    try {
+      done = await act();
+    } catch (e) {
+      // A click that loads a new page takes the content script with it.
+      if (method !== 'type' && (await this.loadedNewPage(before))) return;
+      throw e;
+    }
+    if (!done) return this.call<void>(method, ...args);
+    if (method !== 'hover' && method !== 'type') {
+      await settleLoad(this.tabId);
+      await this.refresh();
+    }
+  }
   waitFor(text: string, ms: number) { return this.call<boolean>('waitFor', text, ms); }
   extract(ref: string) { return this.call<unknown>('extract', ref); }
   verify(e: Expectation & { ref?: string }) { return this.call<{ ok: boolean; evidence: string[] }>('verify', e); }
@@ -189,6 +281,14 @@ async function waitLoaded(tabId: number, timeout = 10_000): Promise<void> {
 async function settleLoad(tabId: number): Promise<void> {
   await sleep(400);
   await waitLoaded(tabId);
+}
+
+/** Whether a field's text shows what was typed (spacing aside; a one-line
+ *  field gets line breaks as spaces). */
+export function shows(field: string, typed: string, kind: Aim['kind']): boolean {
+  const squash = (t: string) => t.replace(/\s+/g, '');
+  const want = squash(typed);
+  return want ? squash(field).includes(want) : squash(field) === '' || kind === 'other';
 }
 
 function sleep(ms: number): Promise<void> {

@@ -11,6 +11,7 @@ What Hibi for Chrome can reach, what leaves the browser, and what it refuses to 
 | `scripting` | Injects the page tools (read, click, type, select, scroll, insert) into the tab where the person gave a task. |
 | `storage` | Sign-in session, voice settings, the list of sites Hibi is turned off for, and the current phone hand-off (session storage, cleared when the browser closes). |
 | `identity` | Sign in with Hibira (OAuth with PKCE). |
+| `debugger` | Real keyboard and mouse input, like Claude in Chrome: Hibi sends only Input commands (mouse, keys, insert text) and focus emulation, to the one tab its task is on, after checking Hibi may work on that site. Chrome shows its debugging bar while attached; Hibi detaches after 20 seconds without input, and stops using it until the panel reopens if the person cancels the bar. It never reads network traffic, cookies or other tabs. A click lands only where the approved element is: if something covers it, Hibi clicks the element the scripted way instead. |
 | Websites (optional) | Nothing at install. The first time the person asks Hibi to work on a site, Chrome asks once for access to websites. The person can turn Hibi off for any site from the panel and revoke access in Chrome's settings. |
 | Microphone | Not a manifest permission. Chrome asks for it on an extension page the first time the person presses the mic button. |
 
