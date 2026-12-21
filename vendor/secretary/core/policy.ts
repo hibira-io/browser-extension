@@ -49,6 +49,10 @@ const AUTH_PATH = /\/(login|log-in|signin|sign-in|sign_in|signup|sign-up|sign_up
 const SUBMIT_WORDS =
   /\b(submit|save|update|create|add|send|post|publish|confirm|apply|delete|remove|archive|cancel (order|subscription|plan)|refund|pay|purchase|buy|checkout|place order|approve|reject|invite|import|upload|transfer|sign|accept)\b|送出|提交|儲存|保存|存檔|建立|新增|创建|新建|發送|发送|發佈|发布|刪除|删除|移除|確認|确认|付款|支付|購買|购买|結帳|结账|退款|核准|批准|拒絕|拒绝|邀請|邀请|上傳|上传|送信|保存|作成|追加|削除|確定|購入|支払|承認|제출|저장|생성|추가|전송|게시|삭제|확인|결제|구매|승인|ส่ง|บันทึก|สร้าง|เพิ่ม|ลบ|ยืนยัน|ชำระ|ซื้อ|gửi|lưu|tạo|thêm|xóa|xác nhận|thanh toán|mua/i;
 
+/** Buttons that open an empty post composer (LinkedIn "Start a post",
+ *  Bluesky "Compose new post"): nothing is sent until its Post button. */
+const COMPOSER_OPENER = /^(start a (new )?post|compose( a)?( new)? (post|tweet)|new (post|tweet|thread)|write a (new )?post)$|^(撰寫|新)貼文$|^写帖子$|^新しい投稿$|^새 게시물$/i;
+
 /** Whether the page itself is a sign-in, sign-up or password page. */
 export function authPage(path: string, title: string, hasPasswordField: boolean): boolean {
   return hasPasswordField || AUTH_PATH.test(path) || AUTH_WORDS.test(title);
@@ -74,7 +78,7 @@ export function decideClick(t: Target): Decision {
     return RUN;
   }
   if (isSubmit(t)) return ask('sends the form');
-  if (SUBMIT_WORDS.test(t.name) && !opensSomething(t)) return ask('sends something');
+  if (SUBMIT_WORDS.test(t.name) && !opensSomething(t) && !COMPOSER_OPENER.test(t.name.trim())) return ask('sends something');
   return RUN;
 }
 

@@ -1,3 +1,4 @@
 hibira-io/pusher-server f325d4d09a5ca150b4266b55fbaed2a90e341b68
 
 Plus refusedNote in core/runner.ts from pusher-server branch claude/secretary-write-timeout (applied by hand until the next sync).
+Plus, from pusher-server branch claude/project-thread-023jdy (applied by hand until the next sync): dom.ts types into rich-text editors by paste (typeEditable) and approval cards show editor text (composerOf); policy.ts COMPOSER_OPENER.

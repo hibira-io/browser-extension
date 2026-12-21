@@ -7,6 +7,8 @@ import { createServer } from 'node:http';
 import { S, pickLang } from './strings.mjs';
 
 const PORT = Number(process.env.PORT ?? 5174);
+// DEMO_TURN_URL=http://127.0.0.1:8099/secretary/v1/turn sends Hibi's turns to a real model.
+const TURN_URL = process.env.DEMO_TURN_URL ?? '';
 const orders = [
   { id: 1042, row: 0, total: '$36.00', shipped: false, carrier: '', tracking: '' },
   { id: 1043, row: 1, total: '$28.00', shipped: false, carrier: '', tracking: '' },
@@ -145,6 +147,11 @@ createServer(async (req, res) => {
     const body = JSON.parse(await readBody(req));
     const text = DEMO_TRANSLATIONS[body.text]?.[body.to] ?? body.text;
     return res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify({ text, from: body.from ?? '', to: body.to }));
+  }
+  if (url.pathname === '/secretary/v1/turn' && req.method === 'POST' && TURN_URL) {
+    // A real model (pusher-server cmd/secretary-local) instead of the script.
+    const got = await fetch(TURN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await readBody(req) });
+    return res.writeHead(got.status, { ...cors, 'Content-Type': 'application/json' }).end(await got.text());
   }
   if (url.pathname === '/secretary/v1/turn' && req.method === 'POST') {
     const body = JSON.parse(await readBody(req));

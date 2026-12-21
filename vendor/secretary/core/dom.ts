@@ -405,15 +405,7 @@ export async function type(el: Element, text: string, opts: { clear?: boolean; s
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   } else if (el instanceof HTMLElement && el.isContentEditable) {
-    if (opts.clear !== false) {
-      const sel = getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    }
-    if (!document.execCommand('insertText', false, text)) el.textContent = text;
-    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    await typeEditable(el, text, opts.clear !== false);
   } else {
     throw new Error('that element is not a text field');
   }
@@ -424,6 +416,49 @@ export async function type(el: Element, text: string, opts: { clear?: boolean; s
     el.dispatchEvent(new KeyboardEvent('keyup', key));
     const form = (el as HTMLInputElement).form;
     if (go && form && el instanceof HTMLInputElement) form.requestSubmit();
+  }
+}
+
+/**
+ * Types into a rich-text editor (contenteditable) the way a person's paste
+ * arrives. Post composers are editors with their own model (Draft.js on X,
+ * Lexical on Facebook and Threads, Quill on LinkedIn, ProseMirror/TipTap on
+ * Bluesky): they read a paste event's text, keep its line breaks and turn on
+ * their Post button. Changing the DOM behind their back, or sending an extra
+ * input event after execCommand, makes them crash (Draft.js) or insert the
+ * text twice (Lexical). A plain contenteditable that ignores the paste gets
+ * execCommand, line by line.
+ */
+async function typeEditable(el: HTMLElement, text: string, clear: boolean) {
+  const sel = getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  if (clear) {
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  } else if (!sel?.rangeCount || !el.contains(sel.anchorNode)) {
+    range.collapse(false);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  }
+  // Editors follow the selection on selectionchange, which fires later.
+  await sleep(30);
+  const data = new DataTransfer();
+  data.setData('text/plain', text);
+  const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true, composed: true });
+  if (!el.dispatchEvent(paste)) {
+    // The editor took the paste; let it render before the next read.
+    await sleep(60);
+    return;
+  }
+  let ok = true;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (i > 0) ok = document.execCommand('insertLineBreak') && ok;
+    if (line) ok = document.execCommand('insertText', false, line) && ok;
+  });
+  if (!ok) {
+    el.textContent = text;
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
   }
 }
 
@@ -441,15 +476,29 @@ export async function choose(el: Element, value: string) {
   return opt.text;
 }
 
+const FIELDS = 'input,select,textarea,[contenteditable=""],[contenteditable=true]';
+
+/** The box around a button that sends text typed beside it without a form
+ *  (X's home composer): the nearest of a few ancestors holding a text field. */
+function composerOf(el: Element): Element | null {
+  let box = el.parentElement;
+  for (let i = 0; box && box !== document.body && i < 6; i++, box = box.parentElement) {
+    if (box.querySelector('textarea,[contenteditable=""],[contenteditable=true]')) return box;
+  }
+  return null;
+}
+
 /** The fields a form is about to send, for the approval card (no secrets). */
 export function formSummary(el: Element): string[] {
-  const form = (el as HTMLInputElement).form ?? el.closest('form') ?? el.closest('[role=dialog]');
+  const form = (el as HTMLInputElement).form ?? el.closest('form') ?? el.closest('[role=dialog]') ?? composerOf(el);
   if (!form) return [];
   const out: string[] = [];
-  for (const f of Array.from(form.querySelectorAll('input,select,textarea'))) {
+  for (const f of Array.from(form.querySelectorAll(FIELDS))) {
     if (out.length >= 8) break;
     const i = f as HTMLInputElement;
     if (i.type === 'hidden' || i.type === 'submit' || i.type === 'button' || !visible(f)) continue;
+    // A rich-text editor counts once, at its root.
+    if (f.parentElement?.isContentEditable) continue;
     let v = valueOf(f);
     if (i.type === 'checkbox' || i.type === 'radio') {
       if (!i.checked) continue;
