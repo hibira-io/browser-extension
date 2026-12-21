@@ -496,7 +496,8 @@ export function formSummary(el: Element): string[] {
   for (const f of Array.from(form.querySelectorAll(FIELDS))) {
     if (out.length >= 8) break;
     const i = f as HTMLInputElement;
-    if (i.type === 'hidden' || i.type === 'submit' || i.type === 'button' || !visible(f)) continue;
+    // A composer's file field is hidden behind its photo button; its files still go out.
+    if (i.type === 'hidden' || i.type === 'submit' || i.type === 'button' || (!visible(f) && i.type !== 'file')) continue;
     // A rich-text editor counts once, at its root.
     if (f.parentElement?.isContentEditable) continue;
     let v = valueOf(f);
@@ -505,7 +506,7 @@ export function formSummary(el: Element): string[] {
       v = '✓';
     }
     if (!v) continue;
-    out.push(`${(nameOf(f) || i.name).replace(/\s*\*$/, '')}: ${v}`);
+    out.push(`${(nameOf(f) || i.name || (i.type === 'file' ? '📎' : '')).replace(/\s*\*$/, '')}: ${v}`);
   }
   return out;
 }

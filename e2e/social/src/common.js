@@ -1,5 +1,5 @@
-export async function send(text) {
-  const r = await fetch('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+export async function send(text, media = []) {
+  const r = await fetch('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, media: media.map((f) => `${f.name} (${f.type}, ${f.size} B)`) }) });
   return r.ok;
 }
 export function feed(el, items) {
@@ -21,4 +21,17 @@ export function toast(msg) {
 }
 export async function load() {
   return (await (await fetch('/api/posts')).json()).posts;
+}
+
+/** A hidden file field behind a media button, as the real composers have. */
+export function mediaPicker(label, accept, onFiles) {
+  const wrap = document.createElement('span');
+  wrap.innerHTML = `<button type="button" class="media" aria-label="${label}">🖼</button><input type="file" accept="${accept}" multiple hidden>`;
+  const input = wrap.querySelector('input');
+  wrap.querySelector('button').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => onFiles([...input.files]));
+  return wrap;
+}
+export function showMedia(el, files) {
+  el.textContent = files.map((f) => `📎 ${f.name}`).join('  ');
 }
