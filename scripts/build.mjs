@@ -37,8 +37,8 @@ const opts = {
   legalComments: 'none',
   define: { __HIBIRA_BASE__: JSON.stringify(base), __HIBIRA_API__: JSON.stringify(api), __DEMO__: String(Boolean(process.env.HIBIRA_DEMO)) },
 };
-// The content script is injected as a classic script.
-const content = { ...opts, entryPoints: { content: 'src/content/main.ts' }, format: 'iife' };
+// The scripts for the page are injected as classic scripts.
+const content = { ...opts, entryPoints: { content: 'src/content/main.ts', cover: 'src/content/cover.ts' }, format: 'iife' };
 const rest = { ...opts, entryPoints: { background: opts.entryPoints.background, panel: opts.entryPoints.panel, mic: opts.entryPoints.mic } };
 if (watch) {
   for (const o of [content, rest]) await (await context(o)).watch();

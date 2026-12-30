@@ -74,6 +74,9 @@
   "allSitesFirst": {
     "message": "Hibi にウェブサイトでの作業を任せましょう。Chrome の確認は一度だけで、どのサイトでも使えます。サイトごとにオフにもできます。"
   },
+  "actLook": {
+    "message": "画面を確認しました"
+  },
   "actRead": {
     "message": "ページを読み取りました"
   },

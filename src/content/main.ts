@@ -5,7 +5,7 @@
 
 import { INTERACTIVE, isBlock, visible } from '../../vendor/secretary/core/dom';
 import { LocalPage } from '../../vendor/secretary/core/page';
-import { PAGE_METHODS, type AimCall, type AttachCall, type ImageCall, type ImageReply, type LinesCall, type LinesReply, type PageCall, type PageReply } from '../chrome/protocol';
+import { PAGE_METHODS, type AimCall, type AtCall, type AttachCall, type ImageCall, type ImageReply, type LinesCall, type LinesReply, type PageCall, type PageReply } from '../chrome/protocol';
 
 declare global {
   interface Window {
@@ -16,13 +16,17 @@ declare global {
 if (!window.__hibiPage) {
   const page = new LocalPage('Hibi', '#c8102e');
   window.__hibiPage = page;
-  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall | AimCall | LinesCall, sender, reply: (r: PageReply) => void) => {
+  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall | AimCall | LinesCall | AtCall, sender, reply: (r: PageReply) => void) => {
     if (msg?.hibi === 'lines' && sender.id === chrome.runtime.id) {
       try {
         reply({ ok: true, value: lines(page, msg) });
       } catch (e) {
         reply({ ok: false, error: e instanceof Error ? e.message : String(e) });
       }
+      return false;
+    }
+    if (msg?.hibi === 'at' && sender.id === chrome.runtime.id) {
+      reply({ ok: true, value: page.at(msg.x, msg.y) });
       return false;
     }
     if (msg?.hibi === 'image' && sender.id === chrome.runtime.id) {

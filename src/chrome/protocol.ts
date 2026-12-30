@@ -3,7 +3,7 @@
 import type { PageAdapter } from '../../vendor/secretary/core/page';
 import type { Line } from '../../vendor/secretary/core/read';
 
-export type PageMethod = Exclude<keyof PageAdapter, never>;
+export type PageMethod = Exclude<keyof PageAdapter, 'screen' | 'refAt'>;
 
 /** The PageAdapter methods the content script runs; nothing else. */
 export const PAGE_METHODS: readonly PageMethod[] = [
@@ -28,6 +28,13 @@ export interface LinesReply {
   lines: Line[];
   /** Hosts of embedded pages the person can't see, or that are private. */
   hidden: string[];
+}
+
+/** What is at a point of the window, for ref_at (LocalPage.at). */
+export interface AtCall {
+  hibi: 'at';
+  x: number;
+  y: number;
 }
 
 /** A file for attach (no PageAdapter method: the extension's own). */

@@ -74,6 +74,9 @@
   "allSitesFirst": {
     "message": "Để Hibi làm việc trên các trang web giúp bạn. Chrome chỉ hỏi một lần, sau đó Hibi dùng được trên mọi trang, và bạn có thể tắt cho từng trang."
   },
+  "actLook": {
+    "message": "Đã xem màn hình"
+  },
   "actRead": {
     "message": "Đọc trang"
   },

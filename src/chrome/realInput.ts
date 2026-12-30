@@ -62,6 +62,13 @@ export class RealInput {
     await this.send(tabId, 'Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => undefined);
   }
 
+  /** A picture of what the tab shows (a JPEG, base64), whether or not it is in front. */
+  async picture(tabId: number): Promise<string> {
+    await this.use(tabId);
+    const { data } = (await this.send(tabId, 'Page.captureScreenshot', { format: 'jpeg', quality: 90 })) as { data: string };
+    return data;
+  }
+
   releaseAll(): void {
     clearTimeout(this.idle);
     for (const tabId of this.attached) chrome.debugger.detach({ tabId }).catch(() => undefined);

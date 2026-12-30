@@ -190,8 +190,22 @@ function secretField(el: Element): boolean {
   return el.type === 'password' || /password|one-time-code|^cc-/.test(el.autocomplete || '');
 }
 
+/** Whether text is a card number (13 to 19 digits with the right check digit), whatever its field is called. */
+export function isCardNumber(text: string): boolean {
+  if (!/^[\d \-]{13,25}$/.test(text.trim())) return false;
+  const d = text.replace(/\D/g, '');
+  if (d.length < 13 || d.length > 19) return false;
+  let sum = 0;
+  for (let i = 0; i < d.length; i++) {
+    let n = Number(d[d.length - 1 - i]);
+    if (i % 2) n = n * 2 > 9 ? n * 2 - 9 : n * 2;
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
 export function valueOf(el: Element): string {
-  if (secretField(el)) return (el as HTMLInputElement).value ? '(hidden)' : '';
+  if (secretField(el) || (isInput(el) && isCardNumber(el.value))) return (el as HTMLInputElement).value ? '(hidden)' : '';
   if (isSelect(el)) return squash(Array.from(el.selectedOptions).map((o) => o.text).join(', '));
   if (isInput(el)) {
     if (el.type === 'checkbox' || el.type === 'radio') return '';
@@ -361,6 +375,25 @@ export async function settle(ms = 2500): Promise<void> {
     while (Date.now() - start < ms && Date.now() - last < 350) await sleep(80);
   } finally {
     mo.disconnect();
+  }
+}
+
+/** The control at a point of the window, or else the element itself; null for what Hibi may not see. */
+export function elementAt(x: number, y: number): Element | null {
+  let doc = document;
+  for (;;) {
+    let hit = doc.elementFromPoint(x, y);
+    for (let inner = hit?.shadowRoot?.elementFromPoint(x, y); hit && inner && inner !== hit; inner = hit.shadowRoot?.elementFromPoint(x, y)) hit = inner;
+    if (!hit || !visible(hit) || inCaptcha(hit)) return null;
+    const body = hit.localName === 'iframe' ? frameBody(hit) : null;
+    if (!body) {
+      for (let e: Element | null = hit; e && e !== doc.body; e = e.parentElement) if (e.matches(INTERACTIVE) || isBlock(e)) return e;
+      return hit === doc.body || hit === doc.documentElement || hit.localName === 'iframe' ? null : hit;
+    }
+    const r = hit.getBoundingClientRect();
+    x -= r.left + hit.clientLeft;
+    y -= r.top + hit.clientTop;
+    doc = body.ownerDocument;
   }
 }
 

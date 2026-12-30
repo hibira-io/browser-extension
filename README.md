@@ -37,6 +37,8 @@ The demo build adds the `tabs` permission and grants `northwind.example` up fron
 
 ### Real input
 
+When the text of a page is not enough, Hibi can take a screenshot of the task's tab (`screenshot`, then `ref_at` for the ref of something in it). `src/content/cover.ts` first hides secret fields and private areas in every frame; `ExtensionPage.screen` throws the picture away unless every frame confirms, after it was taken, that they were hidden. `node e2e/frames.cjs` checks this, and reading embedded pages, on real pages.
+
 Like Claude in Chrome, Hibi types, clicks, hovers and presses keys with Chrome's real input (`src/chrome/realInput.ts`, the debugger protocol's Input domain), so pages get trusted events. It attaches only to the task's tab, after the usual site check, and detaches after 20 seconds without input. The content script aims first (`aim` in `src/content/main.ts`): if something covers the element, or the element is not a text box, or Chrome can't attach (DevTools open) or the person cancelled Chrome's debugging bar, the same action runs the scripted way. `REAL=1 node e2e/social/agent.cjs` checks that every post's text and Post click came from real input.
 
 ### Social posting test

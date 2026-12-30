@@ -74,6 +74,9 @@
   "allSitesFirst": {
     "message": "让 Hibi 在网站上帮你做事。Chrome 只会问一次，之后所有网站都能用，也可以针对个别网站关掉。"
   },
+  "actLook": {
+    "message": "看了画面"
+  },
   "actRead": {
     "message": "读取页面"
   },

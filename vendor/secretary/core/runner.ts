@@ -5,6 +5,7 @@
 // page (a form post, a link) carries on after the load.
 
 import { isImageResult, repairInput, resultText, toolSpecs } from './tools';
+import { compare, describeDiff, Progress, type Action, type PageState, type ProgressState, type Stuck } from './progress';
 import { DEFAULT_TOOL_TIMEOUT, type Block, type Message, type Summary, type Tool, type TurnResult } from './types';
 
 /** Tool calls one question may make. */
@@ -25,6 +26,8 @@ export interface TurnRequest {
   decisions: { approved: number; declined: number; auto: number };
   steps?: AuditStep[];
   stop?: boolean;
+  /** The task goes nowhere (progress.ts): the server says so to the model, or moves to a stronger one. */
+  stuck?: Stuck;
 }
 
 export interface Transport {
@@ -73,8 +76,10 @@ export interface AuditStep {
 export interface RunState {
   messages: Message[];
   taskId: string;
+  /** How the task moves (progress.ts). */
+  progress?: ProgressState;
   /** Set while tools run: the results so far and the call in progress. */
-  pending?: { results: Block[]; current: string; rest: string[]; url: string; decisions?: { approved: number; declined: number; auto: number } };
+  pending?: { action?: Action; results: Block[]; current: string; rest: string[]; url: string; decisions?: { approved: number; declined: number; auto: number } };
 }
 
 export interface RunHooks {
@@ -82,6 +87,8 @@ export interface RunHooks {
   tools: () => Tool[];
   auto: () => boolean;
   page: () => { url: string; title: string };
+  /** The page's address and lines, read before and after an action; null when it can't be read. */
+  state?: () => Promise<PageState | null>;
   locale: () => string;
   approve: (tool: Tool, input: Record<string, unknown>, summary: Summary, signal: AbortSignal) => Promise<boolean>;
   onMessages: (messages: Message[]) => void;
@@ -133,12 +140,17 @@ export async function resume(state: RunState, h: RunHooks): Promise<RunState> {
   if (use && use.type === 'tool_use') h.onStep({ id: p.current, tool: use.name ?? '', input: (use.input ?? {}) as Record<string, unknown>, state: 'done' });
   const s: RunState = { messages: [...state.messages, { role: 'user', content: results }], taskId: state.taskId };
   h.onMessages(s.messages);
-  return loop(s, h, p.decisions);
+  const progress = new Progress(state.progress);
+  if (p.action) {
+    const after = await readState(h);
+    if (after) progress.after(p.action, after);
+  }
+  return loop(s, h, p.decisions, progress);
 }
 
-async function loop(s: RunState, h: RunHooks, carried?: { approved: number; declined: number; auto: number }): Promise<RunState> {
+async function loop(s: RunState, h: RunHooks, carried?: { approved: number; declined: number; auto: number }, progress = new Progress()): Promise<RunState> {
   try {
-    const out = await run(s, h, carried);
+    const out = await run(s, h, progress, carried);
     h.onState?.('completed');
     return out;
   } catch (err) {
@@ -156,6 +168,33 @@ function withTimeout<T>(p: Promise<T>, ms: number, name: string): Promise<T> {
   return Promise.race([p, late]).finally(() => clearTimeout(timer));
 }
 
+/** The page now, or null when it can't be read (or takes too long). */
+async function readState(h: RunHooks): Promise<PageState | null> {
+  if (!h.state) return null;
+  return withTimeout(h.state(), 5000, 'reading the page').catch(() => null);
+}
+
+/** An effect the page shows late (an answer from its server) still counts as the action's. */
+const LATE_MS = 700;
+
+/** What the action changed, for its result. */
+async function outcome(h: RunHooks, progress: Progress, a: Action, before: PageState): Promise<string> {
+  let now = await readState(h);
+  if (!now) return SEE;
+  let d = compare(before, now);
+  if (!d.moved && !d.added.length && !d.gone.length && !d.reordered) {
+    await new Promise((r) => setTimeout(r, LATE_MS));
+    now = await readState(h);
+    if (!now) return SEE;
+    d = compare(before, now);
+  }
+  const changed = progress.after(a, now, d);
+  const said = describeDiff(d, before, now);
+  return changed || (!d.added.length && !d.gone.length) ? said : `Only what the page updates by itself changed. ${said}`;
+}
+
+const SEE = 'Read the page to see what changed.';
+
 /** The call as a key, to notice the model repeating itself. */
 function callKey(name: string, input: Record<string, unknown>): string {
   try {
@@ -165,23 +204,26 @@ function callKey(name: string, input: Record<string, unknown>): string {
   }
 }
 
-async function run(s: RunState, h: RunHooks, carried?: { approved: number; declined: number; auto: number }): Promise<RunState> {
+async function run(s: RunState, h: RunHooks, progress: Progress, carried?: { approved: number; declined: number; auto: number }): Promise<RunState> {
   const { signal } = h;
   let lastCall = '';
   let repeats = 0;
   const failures = new Map<string, number>();
   let steps = 0;
+  let askPerson = false;
   let decisions = carried ?? { approved: 0, declined: 0, auto: 0 };
   for (;;) {
-    h.save({ messages: s.messages, taskId: s.taskId });
+    const stuck = progress.take();
+    h.save({ messages: s.messages, taskId: s.taskId, progress: progress.state() });
     const tools = h.tools();
     h.onState?.('planning');
     const out = await h.transport.turn(
-      { messages: s.messages, tools: toolSpecs(tools), page: h.page(), locale: h.locale(), mode: h.auto() ? 'auto' : '', model_mode: h.modelMode?.() || undefined, task_id: s.taskId, decisions, steps: h.audit?.() ?? [] },
+      { messages: s.messages, tools: toolSpecs(tools), page: h.page(), locale: h.locale(), mode: h.auto() ? 'auto' : '', model_mode: h.modelMode?.() || undefined, task_id: s.taskId, decisions, steps: h.audit?.() ?? [], stuck },
       signal,
     );
     decisions = { approved: 0, declined: 0, auto: 0 };
     s.taskId = out.task_id;
+    askPerson ||= !!out.ask_person;
     h.onTurn?.(out);
     const reply: Message = { role: 'assistant', content: out.message.content?.length ? out.message.content : [{ type: 'text', text: '…' }] };
     s.messages = [...s.messages, reply];
@@ -208,6 +250,7 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
       const tool = tools.find((t) => t.name === u.name);
       let content: string;
       let isError = false;
+      let action: Action | undefined;
       try {
         if (signal.aborted) throw new DOMException('stopped', 'AbortError');
         if (!tool) throw new Error(`there is no tool ${u.name ?? ''} on this page`);
@@ -223,6 +266,11 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
         if (failed >= MAX_FAILURES) {
           h.onStep({ ...step, state: 'refused', error: 'repeated' });
           results.push({ type: 'tool_result', tool_use_id: u.id, content: `Refused: this ${tool.name} call already failed ${failed} times. Don't try it again; tell the person what is in the way, or do something else.`, is_error: true });
+          continue;
+        }
+        if (askPerson && tool.risk !== 'observe') {
+          h.onStep({ ...step, state: 'refused', error: 'stuck' });
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: refusedNote('this task is stuck. Tell the person what you did, what is in the way, and ask how to go on.'), is_error: true });
           continue;
         }
         h.onStep(step);
@@ -253,13 +301,16 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
             h.onStep({ ...step, state: 'running' });
           }
         }
+        const before = tool.acts ? await readState(h) : null;
+        if (before) action = progress.before(before, tool.name, input);
         // A page load during the tool picks up from here (resume).
-        h.save({ messages: s.messages, taskId: s.taskId, pending: { results: [...results], current: u.id ?? '', rest: uses.slice(k + 1).map((x) => x.id ?? ''), url: h.page().url, decisions: { ...decisions } } });
+        h.save({ messages: s.messages, taskId: s.taskId, progress: progress.state(), pending: { action, results: [...results], current: u.id ?? '', rest: uses.slice(k + 1).map((x) => x.id ?? ''), url: h.page().url, decisions: { ...decisions } } });
         const out = await withTimeout(tool.run(input, { signal }), tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT, tool.name);
         if (isImageResult(out)) {
           images.push({ type: 'image', media_type: out.image.media_type, data: out.image.data });
           content = out.text;
         } else content = resultText(out);
+        if (tool.acts) content += ' ' + (before && action ? await outcome(h, progress, action, before) : SEE);
         h.onStep({ ...step, state: 'done' });
       } catch (err) {
         if ((err as Error).name === 'AbortError') throw err;
@@ -268,6 +319,7 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
         if (tool && tool.risk !== 'observe') {
           const key = callKey(tool.name, input);
           failures.set(key, (failures.get(key) ?? 0) + 1);
+          if (!signal.aborted) progress.failed(action?.target ?? `${tool.name} ${String(input.ref ?? key)}`);
         }
         h.onStep({ ...step, state: 'failed', error: (err as Error).message });
       }
@@ -275,7 +327,7 @@ async function run(s: RunState, h: RunHooks, carried?: { approved: number; decli
     }
     // Images go after the tool results, in the same message; earlier ones
     // are dropped, so each is sent (and kept in the tab) once.
-    s.messages = [...(images.length ? dropImages(s.messages) : s.messages), { role: 'user', content: [...results, ...images] }];
+    s.messages = [...dropImages(s.messages), { role: 'user', content: [...results, ...images] }];
     h.onMessages(s.messages);
   }
 }

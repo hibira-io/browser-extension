@@ -35,6 +35,8 @@ export interface Target {
   handler?: string;
   /** Inside a robot check (CAPTCHA frame or widget). */
   captcha?: boolean;
+  /** Picked from a screenshot, with no name to judge it by. */
+  unknown?: boolean;
 }
 
 export type Decision = { kind: 'run' } | { kind: 'ask'; why: string } | { kind: 'refuse'; why: string };
@@ -83,6 +85,7 @@ export function decideClick(t: Target): Decision {
   }
   if (isSubmit(t)) return ask('sends the form');
   if (SUBMIT_WORDS.test(t.name) && !opensSomething(t) && !COMPOSER_OPENER.test(t.name.trim()) && !MEDIA_OPENER.test(t.name.trim())) return ask('sends something');
+  if (t.unknown) return ask('has no name Hibi can read');
   return RUN;
 }
 
