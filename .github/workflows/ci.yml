@@ -23,6 +23,7 @@ jobs:
       - name: End-to-end on the local demo
         run: |
           npx playwright install --with-deps chromium
+          npm run build && node e2e/frames.cjs
           HIBIRA_BASE=http://localhost:5174 HIBIRA_DEMO=1 npm run build
           node demo/server.mjs &
           sleep 1

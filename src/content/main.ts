@@ -3,8 +3,9 @@
 // LocalPage (the same page tools the SDK uses) and runs one method per
 // message from the panel.
 
+import { INTERACTIVE, isBlock, visible } from '../../vendor/secretary/core/dom';
 import { LocalPage } from '../../vendor/secretary/core/page';
-import { PAGE_METHODS, type AimCall, type AttachCall, type ImageCall, type ImageReply, type PageCall, type PageReply } from '../chrome/protocol';
+import { PAGE_METHODS, type AimCall, type AttachCall, type ImageCall, type ImageReply, type LinesCall, type LinesReply, type PageCall, type PageReply } from '../chrome/protocol';
 
 declare global {
   interface Window {
@@ -15,7 +16,15 @@ declare global {
 if (!window.__hibiPage) {
   const page = new LocalPage('Hibi', '#c8102e');
   window.__hibiPage = page;
-  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall | AimCall, sender, reply: (r: PageReply) => void) => {
+  chrome.runtime.onMessage.addListener((msg: PageCall | AttachCall | ImageCall | AimCall | LinesCall, sender, reply: (r: PageReply) => void) => {
+    if (msg?.hibi === 'lines' && sender.id === chrome.runtime.id) {
+      try {
+        reply({ ok: true, value: lines(page, msg) });
+      } catch (e) {
+        reply({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      }
+      return false;
+    }
     if (msg?.hibi === 'image' && sender.id === chrome.runtime.id) {
       image(page, msg.ref).then(
         (value) => reply({ ok: true, value }),
@@ -49,6 +58,32 @@ if (!window.__hibiPage) {
   });
 }
 
+function lines(page: LocalPage, msg: LinesCall): LinesReply {
+  page.refs.prefix = msg.prefix;
+  const seen = new Set<string>();
+  const hidden = new Set<string>();
+  for (const f of Array.from(document.querySelectorAll('iframe'))) {
+    let host = '';
+    try {
+      host = new URL(f.src).host;
+    } catch {
+      continue;
+    }
+    const r = f.getBoundingClientRect();
+    (visible(f) && !hiddenAbove(f) && r.width >= 20 && r.height >= 20 ? seen : hidden).add(host);
+  }
+  return {
+    lines: page.lines(msg.ref, 'what Hibi can read of it is at the end of the page'),
+    hidden: Array.from(hidden).filter((h) => !seen.has(h)),
+  };
+}
+
+/** Whether a parent hides el in a way its own style doesn't show. */
+function hiddenAbove(el: Element): boolean {
+  for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (!visible(e)) return true;
+  return false;
+}
+
 // Gets an element ready for the panel's real mouse and keyboard input (see
 // chrome/realInput.ts). The point is the middle of the element's visible
 // part; hits says whether a click there lands on the element, not on
@@ -59,6 +94,11 @@ async function aim(page: LocalPage, msg: AimCall): Promise<unknown> {
   if (!el) throw new Error(`no element ${msg.ref} on the page now; call read_page again`);
   if (msg.mode === 'text') return fieldText(el);
   await page.point(msg.ref, 900);
+  if (el.ownerDocument !== document) {
+    // Inside an embedded page of the same site: the scripted way works there.
+    if (msg.mode === 'focus') (el as HTMLElement).focus({ preventScroll: true });
+    return { x: 0, y: 0, hits: false, kind: 'other' };
+  }
   const r = el.getBoundingClientRect();
   const left = Math.max(0, r.left), top = Math.max(0, r.top);
   const right = Math.min(innerWidth, r.right), bottom = Math.min(innerHeight, r.bottom);
@@ -82,10 +122,13 @@ async function aim(page: LocalPage, msg: AimCall): Promise<unknown> {
   return { x, y, hits, kind: kindOf(el) };
 }
 
-/** Whether a click on hit reaches el (hit is el, inside it, or in its shadow tree, or its label). */
+/** Whether a click on hit reaches el (hit is el, inside it, or in its shadow tree, or its label).
+ *  A button inside a clickable block is not the block: the person approved the block. */
 function lands(hit: Element | null, el: Element): boolean {
+  const block = isBlock(el);
   for (let n: Element | null = hit; n; ) {
     if (n === el) return true;
+    if (block && n.matches(INTERACTIVE)) return false;
     if (n instanceof HTMLLabelElement && n.control === el) return true;
     n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host ?? null);
   }

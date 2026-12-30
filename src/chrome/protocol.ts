@@ -1,12 +1,13 @@
 // Messages between the side panel and the content script.
 
 import type { PageAdapter } from '../../vendor/secretary/core/page';
+import type { Line } from '../../vendor/secretary/core/read';
 
 export type PageMethod = Exclude<keyof PageAdapter, never>;
 
 /** The PageAdapter methods the content script runs; nothing else. */
 export const PAGE_METHODS: readonly PageMethod[] = [
-  'read', 'find', 'describe', 'formFields', 'click', 'type', 'choose', 'scroll', 'navigate', 'back', 'point', 'unpoint', 'settle', 'signals',
+  'describe', 'formFields', 'click', 'type', 'choose', 'scroll', 'navigate', 'back', 'point', 'unpoint', 'settle', 'signals',
   'hover', 'doubleClick', 'pressKey', 'waitFor', 'extract', 'verify',
 ];
 
@@ -14,6 +15,19 @@ export interface PageCall {
   hibi: 'page';
   method: PageMethod;
   args: unknown[];
+}
+
+/** What one frame of the tab shows, line by line; the panel puts the page and
+ *  the pages embedded in it together. Refs of an embedded page start with prefix. */
+export interface LinesCall {
+  hibi: 'lines';
+  ref?: string;
+  prefix: string;
+}
+export interface LinesReply {
+  lines: Line[];
+  /** Hosts of embedded pages the person can't see, or that are private. */
+  hidden: string[];
 }
 
 /** A file for attach (no PageAdapter method: the extension's own). */
