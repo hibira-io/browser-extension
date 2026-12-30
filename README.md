@@ -9,7 +9,7 @@ Hibi in Chrome's side panel: hand repetitive web chores to Hibi on any site, wit
 - **Never on sign-in pages.** Sign-in, sign-up and robot-check pages are yours. Hibi never reads or types passwords, card numbers or one-time codes.
 - **Talk instead of typing**, like Claude in Chrome. Two buttons sit in the message box. *Dictate* (mic) writes what you say into the box and keeps listening through pauses until you click it again or press Send; nothing is sent by itself. *Talk to Hibi* (waveform) is a spoken conversation: when you stop talking for a moment, Hibi gets what you said, reads its reply out loud, and listens again until you end it. Approvals still need a click. The speech language follows Chrome's language; the small arrow next to the mic picks another one. Speech uses Chrome's own recognition and voices. A side panel can't show Chrome's microphone prompt, so the first time Hibi opens `mic.html` in a tab to ask once.
 - **Continue on your phone.** The phone button shows a QR code that works once, for one phone, for 10 minutes. The phone that scans it asks to connect, and sees nothing until you press Allow in the panel. Then it follows the task and can send instructions, approvals, Stop, and dictation that Hibi types into the field you clicked here (never submitted). The work keeps running in this browser; while the panel is closed, the phone shows Hibi as paused. Either side can disconnect at any time. Updates arrive over Hibira Realtime (content-free notifications), with polling as the fallback.
-- **Plain pricing.** 50 free tasks a month with a Hibira account. One task is one request.
+- **Plain pricing.** 50 free points a month with a Hibira account. Most requests take 1 point.
 
 ## Develop
 

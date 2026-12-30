@@ -134,6 +134,12 @@
   "modePerformanceTip": {
     "message": "優先用最強的模型"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "最強的模型。依實際用量扣點，一次請求會用掉好幾點。"
+  },
   "waitingApproval": {
     "message": "等你同意…"
   },

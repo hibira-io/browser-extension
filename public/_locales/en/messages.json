@@ -134,6 +134,12 @@
   "modePerformanceTip": {
     "message": "The strongest model first"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "The strongest model. It takes points by what it used, so one request takes several."
+  },
   "waitingApproval": {
     "message": "Waiting for your approval…"
   },

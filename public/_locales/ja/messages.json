@@ -134,6 +134,12 @@
   "modePerformanceTip": {
     "message": "最も強いモデルを優先します"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "最も高性能なモデルです。使用量に応じてポイントを消費し、1 回の依頼で数ポイントかかります。"
+  },
   "waitingApproval": {
     "message": "承認を待っています…"
   },

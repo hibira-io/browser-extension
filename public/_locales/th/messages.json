@@ -134,6 +134,12 @@
   "modePerformanceTip": {
     "message": "ใช้โมเดลที่เก่งที่สุดก่อน"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "โมเดลที่เก่งที่สุด ใช้แต้มตามปริมาณที่ใช้จริง หนึ่งคำขอจึงใช้หลายแต้ม"
+  },
   "waitingApproval": {
     "message": "กำลังรอให้คุณอนุมัติ…"
   },

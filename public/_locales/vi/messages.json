@@ -134,6 +134,12 @@
   "modePerformanceTip": {
     "message": "Ưu tiên mô hình mạnh nhất"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "Mô hình mạnh nhất. Điểm được tính theo mức đã dùng, nên một yêu cầu tốn vài điểm."
+  },
   "waitingApproval": {
     "message": "Đang chờ bạn duyệt…"
   },

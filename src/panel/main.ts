@@ -75,7 +75,7 @@ let thinking: HTMLElement | null = null;
 // their plan allows (from /me).
 let modelMode = '';
 let modelModes: string[] = [];
-const MODE_KEY: Record<string, string> = { auto: 'modeAuto', economy: 'modeEconomy', balanced: 'modeBalanced', performance: 'modePerformance' };
+const MODE_KEY: Record<string, string> = { auto: 'modeAuto', economy: 'modeEconomy', balanced: 'modeBalanced', performance: 'modePerformance', opus: 'modeOpus' };
 chrome.storage.local.get('modelMode').then((v) => (modelMode = typeof v.modelMode === 'string' ? v.modelMode : ''), () => undefined);
 
 declare const __DEMO__: boolean;
