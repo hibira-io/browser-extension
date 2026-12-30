@@ -177,6 +177,12 @@ const check = (name, ok, seen) => {
     const moving = await shot();
     check('a page that keeps adding secret fields gives no picture', !!moving.error, { ...moving, data: '' });
     await site.goto('http://shop.test/check');
+    await site.goto('http://shop.test/secrets');
+    await panel.bringToFront();
+    const behind = await shot();
+    check('a tab behind another gives its own picture', behind.green > 2000 && behind.yellow === 0, { ...behind, data: '' });
+    await site.bringToFront();
+    await site.goto('http://shop.test/check');
     const robotShot = await ask('screenshot');
     check('nor does one with a robot check', robotShot?.kind === 'refuse' && /robot check/i.test(robotShot.why), robotShot);
     await site.goto('http://shop.test/blank');
