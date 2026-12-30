@@ -21,8 +21,8 @@ function toCheck(d: Decision): Check {
 }
 
 /** The page is a sign-in, sign-up or robot check page: nothing on it is ours. */
-async function pageRefusal(page: PageAdapter): Promise<Check | null> {
-  const s = await page.signals();
+async function pageRefusal(page: PageAdapter, ref = ''): Promise<Check | null> {
+  const s = await page.signals(ref || undefined);
   if (s.captcha) return { kind: 'refuse', why: 'This page shows a robot check (CAPTCHA). The person must complete it themselves.' };
   if (authPage(s.path, s.title, s.password)) return { kind: 'refuse', why: 'This is a sign-in, sign-up or password page. The person does that themselves.' };
   return null;
@@ -50,14 +50,19 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
     {
       name: 'read_page',
       risk: 'observe',
-      description: 'Reads the page the person is on: its text and every control, each with a ref (e1, e2...). Call it first, and again after anything changes the page.',
-      inputSchema: obj({}),
-      run: () => page.read(),
+      description:
+        'Reads the page the person is on: its text and every control, each with a ref (e1, e2...). Table rows come one per line with their column names. Call it first, and again after anything changes the page. A long page comes in parts: its last line says how many, and part reads the next one.',
+      inputSchema: obj({
+        part: { type: 'number', description: 'Which part of a long page to read (default 1).' },
+        ref: S('Optional: read only inside this element, like e12.'),
+        controls_only: B('Leave the text out and list only controls, under their headings.'),
+      }),
+      run: (i) => page.read({ part: typeof i.part === 'number' ? i.part : undefined, ref: str(i.ref, 20) || undefined, controlsOnly: i.controls_only === true }),
     },
     {
       name: 'find',
       risk: 'observe',
-      description: 'Finds controls on the page whose name or value contains some words. Use it on long pages instead of reading everything.',
+      description: 'Finds text and controls anywhere on the page, table rows included, that contain some words. Use it on long pages instead of reading every part; each result says which part it is in.',
       inputSchema: obj({ query: S('Words to look for.') }, ['query']),
       run: (i) => page.find(str(i.query, 200)),
     },
@@ -66,7 +71,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       risk: 'write',
       description: 'Clicks a link, button, tab, checkbox, menu item or other control. A click that submits, saves, sends, deletes or pays waits for the person to approve it.',
       inputSchema: obj({ ref: REF }, ['ref']),
-      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
+      check: async (i) => (await pageRefusal(page, str(i.ref, 20))) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
       summary: async (i) => ({ text: t(lang(), 'sumClick', { name: await label(str(i.ref, 20)) }), fields: await page.formFields(str(i.ref, 20)) }),
       show: async (i) => void (await page.point(str(i.ref, 20), 60_000)),
       unshow: () => page.unpoint(),
@@ -81,7 +86,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       risk: 'write',
       description: 'Types text into a field (replacing what is there unless clear is false). Set submit to press Enter afterwards, which waits for approval unless it only searches.',
       inputSchema: obj({ ref: REF, text: S('What to type.'), clear: B('Replace the current text (default true).'), submit: B('Press Enter afterwards.') }, ['ref', 'text']),
-      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), i.submit === true)),
+      check: async (i) => (await pageRefusal(page, str(i.ref, 20))) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), i.submit === true)),
       summary: async (i) => ({ text: t(lang(), 'sumEnter', { text: str(i.text, 80), name: await label(str(i.ref, 20)) }), fields: await page.formFields(str(i.ref, 20)) }),
       show: async (i) => void (await page.point(str(i.ref, 20), 60_000)),
       unshow: () => page.unpoint(),
@@ -97,7 +102,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       risk: 'interact',
       description: 'Chooses an option in a drop-down list (a <select>), by its text or value. For custom drop-downs, click them and then click the option.',
       inputSchema: obj({ ref: REF, value: S('The option to choose.') }, ['ref', 'value']),
-      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideSelect(await describeOr(str(i.ref, 20)))),
+      check: async (i) => (await pageRefusal(page, str(i.ref, 20))) ?? toCheck(decideSelect(await describeOr(str(i.ref, 20)))),
       run: async (i) => {
         const got = await page.choose(str(i.ref, 20), str(i.value, 200));
         await page.settle();
@@ -146,7 +151,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       risk: 'interact',
       description: 'Empties a text field.',
       inputSchema: obj({ ref: REF }, ['ref']),
-      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), false)),
+      check: async (i) => (await pageRefusal(page, str(i.ref, 20))) ?? toCheck(decideType(await describeOr(str(i.ref, 20)), false)),
       run: async (i) => {
         await page.type(str(i.ref, 20), '', { clear: true });
         return 'Cleared.';
@@ -168,7 +173,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       risk: 'write',
       description: 'Double-clicks an element (to open a row or edit a cell). Like click, one that saves or sends waits for approval.',
       inputSchema: obj({ ref: REF }, ['ref']),
-      check: async (i) => (await pageRefusal(page)) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
+      check: async (i) => (await pageRefusal(page, str(i.ref, 20))) ?? toCheck(decideClick(await describeOr(str(i.ref, 20)))),
       summary: async (i) => ({ text: t(lang(), 'sumClick', { name: await label(str(i.ref, 20)) }), fields: await page.formFields(str(i.ref, 20)) }),
       show: async (i) => void (await page.point(str(i.ref, 20), 60_000)),
       unshow: () => page.unpoint(),
@@ -184,7 +189,7 @@ export function builtinTools(page: PageAdapter, lang: () => Lang = () => 'en'): 
       description: 'Presses one key: Enter, Escape, Tab, Backspace, Delete, Space, an arrow, PageUp, PageDown, Home or End; on an element by ref, or on what has focus. Enter in a form waits for approval unless it only searches.',
       inputSchema: obj({ key: S('The key, like Escape or ArrowDown.'), ref: S('Optional: the element to press it on, like e12.') }, ['key']),
       check: async (i) => {
-        const refused = await pageRefusal(page);
+        const refused = await pageRefusal(page, str(i.ref, 20));
         if (refused) return refused;
         const key = keyName(str(i.key, 20));
         if (!key) return { kind: 'refuse', why: 'press_key presses only Enter, Escape, Tab, Backspace, Delete, Space, arrows, PageUp, PageDown, Home and End.' };

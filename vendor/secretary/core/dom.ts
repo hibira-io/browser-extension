@@ -6,38 +6,113 @@
 
 import type { Target } from './policy';
 
+const HTML_NS = 'http://www.w3.org/1999/xhtml';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// By name, not instanceof: an embedded page (iframe) has its own classes, so
+// instanceof is false for its elements, password fields included.
+const tagged = (el: Element | null, ns: string, tag: string) => !!el && el.namespaceURI === ns && el.localName === tag;
+export const isHtml = (el: Element | null): el is HTMLElement => el?.namespaceURI === HTML_NS;
+export const isInput = (el: Element | null): el is HTMLInputElement => tagged(el, HTML_NS, 'input');
+export const isArea = (el: Element | null): el is HTMLTextAreaElement => tagged(el, HTML_NS, 'textarea');
+export const isSelect = (el: Element | null): el is HTMLSelectElement => tagged(el, HTML_NS, 'select');
+export const isAnchor = (el: Element | null): el is HTMLAnchorElement => tagged(el, HTML_NS, 'a');
+const isButton = (el: Element | null): el is HTMLButtonElement => tagged(el, HTML_NS, 'button');
+const isImg = (el: Element | null): el is HTMLImageElement => tagged(el, HTML_NS, 'img');
+const isCanvas = (el: Element | null): el is HTMLCanvasElement => tagged(el, HTML_NS, 'canvas');
+const isSvg = (el: Element | null): el is SVGSVGElement => tagged(el, SVG_NS, 'svg');
+
+/** The iframe el's page is embedded with, when el is in an embedded page of the same site (not when this script's own page is embedded). */
+export function frameOf(el: Element): Element | null {
+  const doc = el.ownerDocument;
+  return doc === document ? null : (doc.defaultView?.frameElement ?? null);
+}
+
+/** closest, looking on past the edge of an embedded page. */
+function closestUp(el: Element, sel: string): Element | null {
+  for (let e: Element | null = el; e; e = frameOf(e)) {
+    const hit = e.closest(sel);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** The page an iframe shows, when it is of the same site (the browser keeps the others closed) and no robot check. */
+export function frameBody(el: Element): HTMLElement | null {
+  if (el.localName !== 'iframe' || inCaptcha(el)) return null;
+  try {
+    return (el as HTMLIFrameElement).contentDocument?.body ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The page's body and those of the visible embedded pages of the same site. */
+export function bodies(root: HTMLElement | null = document.body): HTMLElement[] {
+  if (!root) return [];
+  const out = [root];
+  for (const f of Array.from(root.querySelectorAll('iframe'))) {
+    const b = visible(f) ? frameBody(f) : null;
+    if (b) out.push(...bodies(b));
+  }
+  return out;
+}
+
+/** Where el is in this window, embedded pages' offsets added. */
+export function rectOf(el: Element): DOMRect {
+  const r = el.getBoundingClientRect();
+  let x = r.left;
+  let y = r.top;
+  for (let f = frameOf(el); f; f = frameOf(f)) {
+    const o = f.getBoundingClientRect();
+    x += o.left + f.clientLeft;
+    y += o.top + f.clientTop;
+  }
+  return new DOMRect(x, y, r.width, r.height);
+}
+
 /** Elements the panel itself draws, skipped when reading the page. */
 export const UI_ATTR = 'data-hibira-secretary';
 
-const INTERACTIVE =
-  'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=checkbox],[role=radio],[role=switch],[role=option],[role=combobox],[role=searchbox],[role=textbox],[role=treeitem],[contenteditable=""],[contenteditable=true],[onclick],[wire\\:click],[x-on\\:click],[\\@click]';
+/** A control by what it is. */
+const PROPER =
+  'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=checkbox],[role=radio],[role=switch],[role=option],[role=combobox],[role=searchbox],[role=textbox],[role=treeitem],[contenteditable=""],[contenteditable=true]';
+/** PROPER, or an element with a click handler attribute. */
+export const INTERACTIVE = PROPER + ',[onclick],[wire\\:click],[x-on\\:click],[\\@click]';
 
-const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'HEAD', 'META', 'LINK']);
-const BLOCK = /^(P|LI|TD|TH|DT|DD|H[1-6]|LABEL|LEGEND|CAPTION|FIGCAPTION|BLOCKQUOTE|PRE|SUMMARY|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|NAV|ASIDE|FORM|FIELDSET|TR|SPAN)$/;
+const CAPTCHA_SRC = /captcha|turnstile|challenges\.cloudflare/i;
 const CAPTCHA = /captcha|turnstile|cf-chl|g-recaptcha|h-captcha|arkose|funcaptcha/i;
 
-/** Refs given out by the last read, and back. */
+/** The refs given out, and back. An element keeps its ref while it is on the page, so the parts of a long page share one set. */
 export class Refs {
   private byRef = new Map<string, Element>();
+  private byEl = new WeakMap<Element, string>();
   private n = 0;
-  reset() {
-    this.byRef.clear();
-    this.n = 0;
+  /** In front of every ref: tells the refs of several embedded pages apart. */
+  prefix = '';
+  /** Forgets elements that are gone from the page. */
+  prune() {
+    for (const [r, el] of this.byRef) if (!el.isConnected) this.byRef.delete(r);
   }
   add(el: Element): string {
-    const r = 'e' + ++this.n;
+    const had = this.byEl.get(el);
+    if (had) {
+      this.byRef.set(had, el);
+      return had;
+    }
+    const r = this.prefix + 'e' + ++this.n;
     this.byRef.set(r, el);
+    this.byEl.set(el, r);
     return r;
   }
   get(ref: unknown): Element | null {
     if (typeof ref !== 'string') return null;
     const el = this.byRef.get(ref.trim().replace(/^\[|\]$/g, ''));
-    return el && el.isConnected ? el : null;
+    return el && el.isConnected && el.ownerDocument.defaultView ? el : null;
   }
 }
 
-function visible(el: Element): boolean {
-  if (!(el instanceof HTMLElement) && !(el instanceof SVGElement)) return true;
+export function visible(el: Element): boolean {
+  if (!isHtml(el) && el.namespaceURI !== SVG_NS) return true;
   if (el.closest(`[${UI_ATTR}],[data-secretary=private]`)) return false;
   if ((el as HTMLElement).hidden || el.getAttribute('aria-hidden') === 'true') return false;
   const cs = getComputedStyle(el);
@@ -46,7 +121,7 @@ function visible(el: Element): boolean {
   return r.width > 0 || r.height > 0 || cs.display === 'contents';
 }
 
-const squash = (s: string | null | undefined, n = 160) => {
+export const squash = (s: string | null | undefined, n = 160) => {
   const t = (s ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
 };
@@ -59,13 +134,13 @@ export function nameOf(el: Element): string {
   if (by) {
     const t = by
       .split(/\s+/)
-      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '')
       .join(' ');
     if (t.trim()) return squash(t);
   }
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+  if (isInput(el) || isArea(el) || isSelect(el)) {
     if (el.id) {
-      const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      const l = el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`);
       const lt = l && labelText(l);
       if (lt) return squash(lt);
     }
@@ -73,7 +148,7 @@ export function nameOf(el: Element): string {
     const own = wrap && labelText(wrap);
     if (own) return squash(own);
     if ('placeholder' in el && el.placeholder) return squash(el.placeholder);
-    if (el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'button') && el.value) return squash(el.value);
+    if (isInput(el) && (el.type === 'submit' || el.type === 'button') && el.value) return squash(el.value);
     if (el.name) return squash(el.name.replace(/[_\-[\].]+/g, ' '));
   }
   const text = (el as HTMLElement).innerText ?? el.textContent;
@@ -90,7 +165,7 @@ function labelText(label: Element): string {
   return copy.textContent?.trim() ?? '';
 }
 
-function roleOf(el: Element): string {
+export function roleOf(el: Element): string {
   const r = el.getAttribute('role');
   if (r) return r;
   const tag = el.tagName.toLowerCase();
@@ -111,28 +186,28 @@ function roleOf(el: Element): string {
 }
 
 function secretField(el: Element): boolean {
-  if (!(el instanceof HTMLInputElement)) return false;
+  if (!isInput(el)) return false;
   return el.type === 'password' || /password|one-time-code|^cc-/.test(el.autocomplete || '');
 }
 
-function valueOf(el: Element): string {
+export function valueOf(el: Element): string {
   if (secretField(el)) return (el as HTMLInputElement).value ? '(hidden)' : '';
-  if (el instanceof HTMLSelectElement) return squash(Array.from(el.selectedOptions).map((o) => o.text).join(', '));
-  if (el instanceof HTMLInputElement) {
+  if (isSelect(el)) return squash(Array.from(el.selectedOptions).map((o) => o.text).join(', '));
+  if (isInput(el)) {
     if (el.type === 'checkbox' || el.type === 'radio') return '';
     if (el.type === 'file') return el.files?.length ? squash(Array.from(el.files).map((f) => f.name).join(', '), 120) : '';
     return squash(el.value, 120);
   }
-  if (el instanceof HTMLTextAreaElement) return squash(el.value, 200);
+  if (isArea(el)) return squash(el.value, 200);
   if ((el as HTMLElement).isContentEditable) return squash((el as HTMLElement).innerText, 200);
   return '';
 }
 
-function states(el: Element): string[] {
+export function states(el: Element): string[] {
   const out: string[] = [];
   const h = el as HTMLInputElement;
   if (h.disabled || el.getAttribute('aria-disabled') === 'true') out.push('disabled');
-  if ((el instanceof HTMLInputElement && (h.type === 'checkbox' || h.type === 'radio') && h.checked) || el.getAttribute('aria-checked') === 'true') out.push('checked');
+  if ((isInput(el) && (h.type === 'checkbox' || h.type === 'radio') && h.checked) || el.getAttribute('aria-checked') === 'true') out.push('checked');
   if (el.getAttribute('aria-pressed') === 'true') out.push('pressed');
   if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current')) out.push('current');
   const exp = el.getAttribute('aria-expanded');
@@ -146,18 +221,19 @@ function states(el: Element): string[] {
 export function describe(el: Element): Target {
   const form = (el as HTMLInputElement).form ?? el.closest('form');
   let type: string | undefined = (el as HTMLInputElement).type || undefined;
-  if (el instanceof HTMLButtonElement) type = el.getAttribute('type') || (form ? 'submit' : 'button');
-  const ov = el.closest('[data-secretary]')?.getAttribute('data-secretary');
+  if (isButton(el)) type = el.getAttribute('type') || (form ? 'submit' : 'button');
+  const ov = closestUp(el, '[data-secretary]')?.getAttribute('data-secretary');
   const handler = ['wire:click', 'x-on:click', '@click', 'onclick', 'data-method', 'aria-haspopup', 'aria-expanded', 'hx-post', 'hx-delete', 'hx-put', 'hx-patch']
     .filter((a) => el.hasAttribute(a))
     .map((a) => a + '=' + (el.getAttribute(a) ?? ''))
     .join(' ');
-  const href = el instanceof HTMLAnchorElement ? el.href : undefined;
+  const href = isAnchor(el) ? el.href : undefined;
   return {
     tag: el.tagName.toLowerCase(),
     type,
     role: el.getAttribute('role') ?? undefined,
-    name: nameOf(el),
+    // A clickable block is judged on all it says, not on the start of it.
+    name: isBlock(el) ? squash(el.innerText, 300) || nameOf(el) : nameOf(el),
     override: ov === 'private' ? 'never' : ov === 'safe' || ov === 'confirm' || ov === 'never' ? ov : undefined,
     autocomplete: (el as HTMLInputElement).autocomplete || el.getAttribute('autocomplete') || undefined,
     href,
@@ -169,105 +245,47 @@ export function describe(el: Element): Target {
 }
 
 function inCaptcha(el: Element): boolean {
-  for (let e: Element | null = el; e; e = e.parentElement) {
+  for (let e: Element | null = el; e; e = e.parentElement ?? frameOf(e)) {
     if (CAPTCHA.test(e.id) || CAPTCHA.test(typeof e.className === 'string' ? e.className : '') || CAPTCHA.test(e.getAttribute('name') ?? '')) return true;
+    if (e.localName === 'iframe' && CAPTCHA_SRC.test((e as HTMLIFrameElement).src)) return true;
   }
   return false;
 }
 
-/** Whether the page has a robot check or a password field showing. */
+/** Whether the page (or a page of the same site embedded in it) has a robot check or a password field showing. */
 export function pageSignals() {
-  const password = Array.from(document.querySelectorAll('input[type=password]')).some(visible);
-  const captcha = Array.from(document.querySelectorAll('iframe[src*="captcha"],iframe[src*="turnstile"],iframe[src*="challenges.cloudflare"],.g-recaptcha,.h-captcha,.cf-turnstile')).some(visible);
-  return { password, captcha };
+  const any = (sel: string) => bodies().some((b) => Array.from(b.querySelectorAll(sel)).some(visible));
+  return {
+    password: any('input[type=password]'),
+    captcha: any('iframe[src*="captcha"],iframe[src*="turnstile"],iframe[src*="challenges.cloudflare"],.g-recaptcha,.h-captcha,.cf-turnstile'),
+  };
 }
 
-export interface Snapshot {
-  text: string;
-  truncated: boolean;
-}
+/** Boxes whose pointer cursor is about the items inside. */
+const LISTS = new Set(['UL', 'OL', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'BODY', 'HTML']);
 
 /**
- * Reads the page: its title and address, its text in reading order and
- * every visible control with a ref. Text past max characters is cut.
+ * A block that takes clicks without being marked up as a control: it has a
+ * click handler attribute, React or Vue gave it one, or the page shows the
+ * pointer cursor from it on. (Listeners themselves can't be seen from a page.)
  */
-export function snapshot(refs: Refs, max = 14000, root: Element = document.body): Snapshot {
-  refs.reset();
-  const lines: string[] = [];
-  let size = 0;
-  let truncated = false;
-  const push = (s: string) => {
-    if (truncated) return;
-    if (size + s.length > max) {
-      truncated = true;
-      return;
-    }
-    lines.push(s);
-    size += s.length + 1;
-  };
-  const sig = pageSignals();
-  push(`Page: ${document.title} (${location.pathname}${location.search ? '?…' : ''})`);
-  if (sig.password) push('Note: this page has a password field. Signing in or up is for the person.');
-  if (sig.captcha) push('Note: this page shows a robot check. The person must complete it.');
-  const dialog = Array.from(document.querySelectorAll('[role=dialog][aria-modal=true],dialog[open],.fi-modal-open')).find(visible);
-  if (dialog) push('Note: a dialog is open; its content is listed first.');
-  const seenText = new Set<string>();
-  const walk = (el: Element, depth: number) => {
-    if (truncated || (SKIP.has(el.tagName.toUpperCase()) && !isPicture(el)) || !visible(el)) return;
-    if (el !== root && isPicture(el)) {
-      const ref = refs.add(el);
-      const name = squash(el.getAttribute('alt') || el.getAttribute('aria-label') || el.querySelector?.('title')?.textContent || '', 120);
-      push('  '.repeat(Math.min(depth, 6)) + `[${ref}] image${name ? ` "${name}"` : ''}`);
-      return;
-    }
-    if (el !== root && el.matches(INTERACTIVE) && !(el.tagName === 'LABEL')) {
-      const ref = refs.add(el);
-      const role = roleOf(el);
-      const name = nameOf(el);
-      const val = valueOf(el);
-      const st = states(el);
-      let line = `[${ref}] ${role}${name ? ` "${name}"` : ''}`;
-      if (val) line += ` = "${val}"`;
-      if (el instanceof HTMLSelectElement && el.options.length <= 30) line += ` options: ${Array.from(el.options).map((o) => squash(o.text, 40)).join(' | ')}`;
-      if (el instanceof HTMLAnchorElement && el.href && new URL(el.href).origin === location.origin) line += ` → ${new URL(el.href).pathname}`;
-      if (st.length) line += ` (${st.join(', ')})`;
-      push('  '.repeat(Math.min(depth, 6)) + line);
-      // A control's own text is its name; still look inside composite widgets.
-      if (!/^(BUTTON|A|SELECT|TEXTAREA|INPUT|SUMMARY)$/.test(el.tagName)) {
-        for (const c of Array.from(el.children)) if (c.matches(INTERACTIVE)) walk(c, depth + 1);
-      }
-      return;
-    }
-    if (/^H[1-6]$/.test(el.tagName)) {
-      const t = squash((el as HTMLElement).innerText, 200);
-      if (t) push(`${'#'.repeat(Number(el.tagName[1]))} ${t}`);
-      for (const c of Array.from(el.children)) if (c.matches(INTERACTIVE) || c.querySelector(INTERACTIVE)) walk(c, depth + 1);
-      return;
-    }
-    // Own text: the element's direct text nodes.
-    let own = '';
-    for (const n of Array.from(el.childNodes)) if (n.nodeType === Node.TEXT_NODE) own += n.textContent;
-    own = squash(own, 300);
-    if (own && BLOCK.test(el.tagName) && !seenText.has(own)) {
-      seenText.add(own);
-      push('  '.repeat(Math.min(depth, 6)) + own);
-    } else if (own && !seenText.has(own)) {
-      seenText.add(own);
-      push('  '.repeat(Math.min(depth, 6)) + own);
-    }
-    if (el.shadowRoot) for (const c of Array.from(el.shadowRoot.children)) walk(c, depth);
-    const nextDepth = el.tagName === 'TR' || el.tagName === 'LI' || el.tagName === 'FORM' || el.tagName === 'TABLE' ? depth + 1 : depth;
-    for (const c of Array.from(el.children)) walk(c, nextDepth);
-  };
-  if (dialog) walk(dialog, 0);
-  walk(root, 0);
-  if (truncated) lines.push('… (the page is longer; scroll or use find to see more)');
-  return { text: lines.join('\n'), truncated };
+export function isBlock(el: Element): el is HTMLElement {
+  if (!isHtml(el) || el.matches(PROPER) || LISTS.has(el.tagName) || el.localName === 'label' || el.localName === 'iframe') return false;
+  if (el.matches(INTERACTIVE)) return true;
+  if (el.closest(PROPER + ',label')) return false;
+  for (const k of Object.keys(el)) {
+    const v = (el as unknown as Record<string, unknown>)[k] as Record<string, unknown> | null | undefined;
+    if ((k.startsWith('__reactProps$') || k === '_vei' || k.startsWith('Symbol(_vei')) && v && (v.onClick || v.onclick)) return true;
+  }
+  const cs = getComputedStyle(el);
+  if (cs.cursor !== 'pointer' || cs.pointerEvents === 'none') return false;
+  const up = el.parentElement;
+  return !up || LISTS.has(up.tagName) || getComputedStyle(up).cursor !== 'pointer';
 }
 
 /** An image, canvas or drawing big enough to be worth looking at. */
-function isPicture(el: Element): boolean {
-  if (!(el instanceof HTMLImageElement || el instanceof HTMLCanvasElement || (el instanceof SVGSVGElement && !el.closest('button,a,[role=button]')))) return false;
+export function isPicture(el: Element): boolean {
+  if (!(isImg(el) || isCanvas(el) || (isSvg(el) && !el.closest('button,a,[role=button]')))) return false;
   const r = el.getBoundingClientRect();
   return r.width >= 48 && r.height >= 48;
 }
@@ -287,14 +305,14 @@ export async function captureImage(el: Element): Promise<{ media_type: string; d
   let src: CanvasImageSource;
   let w: number;
   let h: number;
-  if (el instanceof HTMLCanvasElement) {
+  if (isCanvas(el)) {
     src = el;
     w = el.width;
     h = el.height;
   } else {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    if (el instanceof HTMLImageElement) {
+    if (isImg(el)) {
       img.src = el.currentSrc || el.src;
     } else {
       const svg = el.cloneNode(true) as SVGSVGElement;
@@ -329,22 +347,6 @@ export async function captureImage(el: Element): Promise<{ media_type: string; d
   return { media_type: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) };
 }
 
-/** Controls and text that match words, for long pages. */
-export function find(refs: Refs, query: string, limit = 25): string {
-  const q = query.toLowerCase().trim();
-  if (!q) return 'Say what to find.';
-  const out: string[] = [];
-  for (const el of Array.from(document.querySelectorAll(INTERACTIVE))) {
-    if (out.length >= limit) break;
-    if (!visible(el)) continue;
-    const name = nameOf(el);
-    if (name.toLowerCase().includes(q) || valueOf(el).toLowerCase().includes(q)) {
-      out.push(`[${refs.add(el)}] ${roleOf(el)} "${name}"`);
-    }
-  }
-  return out.length ? out.join('\n') : `Nothing on the page matches "${query}".`;
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Waits until the page stops changing (or ms passes). */
@@ -352,7 +354,7 @@ export async function settle(ms = 2500): Promise<void> {
   const start = Date.now();
   let last = Date.now();
   const mo = new MutationObserver(() => (last = Date.now()));
-  mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  for (const b of bodies()) mo.observe(b.ownerDocument.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   try {
     await sleep(120);
     while (Date.now() - start < ms && Date.now() - last < 350) await sleep(80);
@@ -380,16 +382,16 @@ export async function click(el: Element) {
   el.dispatchEvent(new PointerEvent('pointerover', opts));
   el.dispatchEvent(new PointerEvent('pointerdown', { ...opts, pointerId: 1, isPrimary: true }));
   el.dispatchEvent(new MouseEvent('mousedown', opts));
-  if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+  if (isHtml(el)) el.focus({ preventScroll: true });
   el.dispatchEvent(new PointerEvent('pointerup', { ...opts, pointerId: 1, isPrimary: true }));
   el.dispatchEvent(new MouseEvent('mouseup', opts));
-  if (el instanceof HTMLElement) el.click();
+  if (isHtml(el)) el.click();
   else el.dispatchEvent(new MouseEvent('click', opts));
 }
 
 /** Sets a field's value the way frameworks notice (React tracks the native setter). */
 function setNative(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const proto = isArea(el) ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   const set = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
   if (set) set.call(el, value);
   else el.value = value;
@@ -397,14 +399,14 @@ function setNative(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
 
 export async function type(el: Element, text: string, opts: { clear?: boolean; submit?: boolean } = {}) {
   await scrollTo(el);
-  if (el instanceof HTMLElement) el.focus();
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+  if (isHtml(el)) el.focus();
+  if (isInput(el) || isArea(el)) {
     const next = opts.clear === false ? el.value + text : text;
     el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
     setNative(el, next);
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-  } else if (el instanceof HTMLElement && el.isContentEditable) {
+  } else if (isHtml(el) && el.isContentEditable) {
     await typeEditable(el, text, opts.clear !== false);
   } else {
     throw new Error('that element is not a text field');
@@ -415,7 +417,7 @@ export async function type(el: Element, text: string, opts: { clear?: boolean; s
     el.dispatchEvent(new KeyboardEvent('keypress', key));
     el.dispatchEvent(new KeyboardEvent('keyup', key));
     const form = (el as HTMLInputElement).form;
-    if (go && form && el instanceof HTMLInputElement) form.requestSubmit();
+    if (go && form && isInput(el)) form.requestSubmit();
   }
 }
 
@@ -430,8 +432,9 @@ export async function type(el: Element, text: string, opts: { clear?: boolean; s
  * execCommand, line by line.
  */
 async function typeEditable(el: HTMLElement, text: string, clear: boolean) {
-  const sel = getSelection();
-  const range = document.createRange();
+  const doc = el.ownerDocument;
+  const sel = doc.getSelection();
+  const range = doc.createRange();
   range.selectNodeContents(el);
   if (clear) {
     sel?.removeAllRanges();
@@ -453,8 +456,8 @@ async function typeEditable(el: HTMLElement, text: string, clear: boolean) {
   }
   let ok = true;
   text.split(/\r?\n/).forEach((line, i) => {
-    if (i > 0) ok = document.execCommand('insertLineBreak') && ok;
-    if (line) ok = document.execCommand('insertText', false, line) && ok;
+    if (i > 0) ok = doc.execCommand('insertLineBreak') && ok;
+    if (line) ok = doc.execCommand('insertText', false, line) && ok;
   });
   if (!ok) {
     el.textContent = text;
@@ -464,7 +467,7 @@ async function typeEditable(el: HTMLElement, text: string, clear: boolean) {
 
 export async function choose(el: Element, value: string) {
   await scrollTo(el);
-  if (!(el instanceof HTMLSelectElement)) {
+  if (!(isSelect(el))) {
     throw new Error('that is not a list of options; click it, then click the option');
   }
   const want = value.toLowerCase().trim();
@@ -482,7 +485,7 @@ const FIELDS = 'input,select,textarea,[contenteditable=""],[contenteditable=true
  *  (X's home composer): the nearest of a few ancestors holding a text field. */
 function composerOf(el: Element): Element | null {
   let box = el.parentElement;
-  for (let i = 0; box && box !== document.body && i < 6; i++, box = box.parentElement) {
+  for (let i = 0; box && box !== el.ownerDocument.body && i < 6; i++, box = box.parentElement) {
     if (box.querySelector('textarea,[contenteditable=""],[contenteditable=true]')) return box;
   }
   return null;
@@ -558,27 +561,35 @@ export function keyName(raw: string): string {
   return hit ?? '';
 }
 
+/** What has focus, inside an embedded page of the same site too. */
+function activeElement(): Element {
+  let a: Element = document.activeElement ?? document.body;
+  for (let b = frameBody(a); b; b = frameBody(a)) a = b.ownerDocument.activeElement ?? b;
+  return a;
+}
+
 /** Presses one key on el (or what has focus). */
 export async function pressKey(el: Element | null, key: string) {
   const name = keyName(key);
   if (!name) throw new Error(`press_key presses only ${Object.keys(KEYS).map((k) => (k === ' ' ? 'Space' : k)).join(', ')}`);
-  const target = el ?? document.activeElement ?? document.body;
+  const target = el ?? activeElement();
   if (el) {
     await scrollTo(el);
-    if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+    if (isHtml(el)) el.focus({ preventScroll: true });
   }
   const { code, keyCode } = KEYS[name];
   const init = { key: name, code, keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true };
   const go = target.dispatchEvent(new KeyboardEvent('keydown', init));
   if (name === 'Enter' || name === ' ') target.dispatchEvent(new KeyboardEvent('keypress', init));
   target.dispatchEvent(new KeyboardEvent('keyup', init));
-  if (go && name === 'Enter' && target instanceof HTMLInputElement && target.form) target.form.requestSubmit();
+  if (go && name === 'Enter' && isInput(target) && target.form) target.form.requestSubmit();
 }
 
 /** The page's visible text (textContent where innerText is missing). */
 function pageText(): string {
-  const b = document.body;
-  return b ? (b.innerText ?? b.textContent ?? '') : '';
+  return bodies()
+    .map((b) => b.innerText ?? b.textContent ?? '')
+    .join('\n');
 }
 
 /** Waits until text shows on the page (or ms pass); reports which. */
@@ -597,9 +608,11 @@ export async function waitForText(text: string, ms: number): Promise<boolean> {
 }
 
 /** The tables and lists in root as data: rows of cells, items of lists (no secrets, capped). */
-export function extract(root: Element = document.body, maxRows = 50) {
+export function extract(root?: Element, maxRows = 50) {
+  const roots: Element[] = root ? [root] : bodies();
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  const tables = Array.from(root.querySelectorAll('table'))
+  const tables = roots
+    .flatMap((r) => [...(r.localName === 'table' ? [r as HTMLTableElement] : []), ...Array.from(r.querySelectorAll('table'))])
     .filter(visible)
     .slice(0, 5)
     .map((tbl) => {
@@ -611,7 +624,8 @@ export function extract(root: Element = document.body, maxRows = 50) {
       const caption = clean(tbl.querySelector('caption')?.textContent) || nameOf(tbl);
       return { caption, rows: rows.filter((r) => r.length).slice(0, maxRows), more: Math.max(0, rows.length - maxRows) };
     });
-  const lists = Array.from(root.querySelectorAll('ul,ol,[role=list]'))
+  const lists = roots
+    .flatMap((r) => Array.from(r.querySelectorAll('ul,ol,[role=list]')))
     .filter((l) => visible(l) && !l.closest('nav') && l.children.length > 1)
     .slice(0, 5)
     .map((l) => Array.from(l.children).slice(0, maxRows).map((li) => clean((li as HTMLElement).innerText ?? li.textContent)));

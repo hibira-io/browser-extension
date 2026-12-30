@@ -3,8 +3,9 @@
 // content script, so the agent loop and the panel stay the same.
 
 import { makeMarks, type Marks } from '../../shared/marks';
-import { captureImage, choose, click, describe, doubleClick, extract, find, formSummary, hover, pressKey, Refs, scrollTo, settle, snapshot, type, pageSignals, verifyPage, waitForText, type Expectation } from './dom';
+import { captureImage, choose, click, describe, doubleClick, extract, formSummary, hover, pressKey, rectOf, Refs, scrollTo, settle, type, pageSignals, verifyPage, waitForText, type Expectation } from './dom';
 import type { Target } from './policy';
+import { collect, partOf, search, type Line, type ReadOptions } from './read';
 
 export interface PageSignals {
   path: string;
@@ -15,7 +16,9 @@ export interface PageSignals {
 }
 
 export interface PageAdapter {
-  read(max?: number): Promise<string>;
+  /** The page's text and controls; a long page comes in parts. */
+  read(opts?: ReadOptions): Promise<string>;
+  /** Text and controls anywhere on the page that match. */
   find(query: string): Promise<string>;
   describe(ref: string): Promise<Target | null>;
   /** Fields the form around ref will send. */
@@ -47,7 +50,8 @@ export interface PageAdapter {
   /** Takes away the frames point drew. */
   unpoint(): void;
   settle(): Promise<void>;
-  signals(): Promise<PageSignals>;
+  /** The page's address and what it shows; with ref, the address of the embedded page ref is in. */
+  signals(ref?: string): Promise<PageSignals>;
 }
 
 /** The page the script runs in. */
@@ -79,11 +83,16 @@ export class LocalPage implements PageAdapter {
   async image(ref: string) {
     return captureImage(this.el(ref));
   }
-  async read(max?: number) {
-    return snapshot(this.refs, max).text;
+  /** All the page's lines. others says what becomes of embedded pages of other sites, which only an extension can read. */
+  lines(ref?: string, others?: string): Line[] {
+    this.refs.prune();
+    return collect(this.refs, ref ? this.el(ref) : undefined, others);
+  }
+  async read(opts: ReadOptions = {}) {
+    return partOf(this.lines(opts.ref), opts);
   }
   async find(q: string) {
-    return find(this.refs, q);
+    return search(this.lines(), q);
   }
   async describe(ref: string) {
     const el = this.refs.get(ref);
@@ -149,7 +158,7 @@ export class LocalPage implements PageAdapter {
     return waitForText(text, ms);
   }
   async extract(ref: string) {
-    return extract(ref ? this.el(ref) : document.body);
+    return extract(ref ? this.el(ref) : undefined);
   }
   async verify(e: Expectation & { ref?: string }) {
     return verifyPage(e, e.ref ? (this.refs.get(e.ref) ?? null) : null);
@@ -160,7 +169,7 @@ export class LocalPage implements PageAdapter {
     await scrollTo(el);
     const m = this.mark();
     m.clearFrames();
-    m.frame(el.getBoundingClientRect(), ms);
+    m.frame(rectOf(el), ms);
     return true;
   }
   unpoint() {
@@ -169,9 +178,11 @@ export class LocalPage implements PageAdapter {
   async settle() {
     await settle();
   }
-  async signals() {
+  async signals(ref?: string) {
     const s = pageSignals();
-    return { path: location.pathname, title: document.title, url: location.href, ...s };
+    const doc = (ref && this.refs.get(ref)?.ownerDocument) || document;
+    const at = /^https?:/.test(doc.URL) ? new URL(doc.URL) : location;
+    return { path: at.pathname, title: doc.title, url: at.href, ...s };
   }
   dispose() {
     this.marks?.remove();

@@ -8,7 +8,8 @@
 import type { PageAdapter, PageSignals } from '../../vendor/secretary/core/page';
 import type { Expectation } from '../../vendor/secretary/core/dom';
 import type { Target } from '../../vendor/secretary/core/policy';
-import type { AimCall, AttachCall, ImageCall, ImageReply, PageCall, PageMethod, PageReply } from './protocol';
+import { partOf, search, type Line, type ReadOptions } from '../../vendor/secretary/core/read';
+import type { AimCall, AttachCall, ImageCall, ImageReply, LinesCall, LinesReply, PageCall, PageMethod, PageReply } from './protocol';
 import { RealInput, type Aim } from './realInput';
 import { isOn, originPattern } from './sites';
 
@@ -28,6 +29,29 @@ export async function whyNot(url: string): Promise<string> {
 }
 
 export class SiteChangedError extends Error {}
+
+/** Robot checks are never read or worked, wherever they are embedded. */
+const ROBOT_CHECK = /captcha|turnstile|challenges\.cloudflare|arkoselabs/i;
+/** At most this many embedded pages of other sites are read. */
+const MAX_FRAMES = 10;
+
+/** The frame a ref is in: f12e3 is e3 in frame 12, e3 is in the page itself. */
+export function frameIn(ref: unknown): number {
+  const m = typeof ref === 'string' ? /^\[?f(\d+)e\d+\]?$/.exec(ref.trim()) : null;
+  return m ? Number(m[1]) : 0;
+}
+
+/** Runs in a frame: where it is, and whether the page around it can be read
+ *  from the same script (then the core reads it as part of that page). */
+function probe() {
+  let inner = false;
+  try {
+    inner = window !== window.top && !!window.frameElement;
+  } catch {
+    // Another site's page is around it.
+  }
+  return { url: location.href, inner, w: innerWidth, h: innerHeight };
+}
 
 let realInput: RealInput | null = null;
 /** The panel's one real-input helper (it tracks which tabs it is attached to). */
@@ -77,16 +101,73 @@ export class ExtensionPage implements PageAdapter {
     await chrome.scripting.executeScript({ target: { tabId: this.tabId }, files: ['content.js'] });
   }
 
+  /** ready, for an embedded page of another site: the same rules hold for the site it is from. */
+  private async readyFrame(id: number): Promise<void> {
+    await this.ready();
+    if (!id) return;
+    const target = { tabId: this.tabId, frameIds: [id] };
+    const [got] = await chrome.scripting.executeScript({ target, func: probe }).catch(() => []);
+    if (!got?.result) throw new Error('that embedded page is gone; call read_page again');
+    const url = got.result.url;
+    const why = ROBOT_CHECK.test(url) ? 'that is a robot check; the person must complete it' : await whyNot(url);
+    if (why) throw new SiteChangedError(why);
+    await chrome.scripting.executeScript({ target, files: ['content.js'] });
+  }
+
+  /** The embedded pages of other sites Hibi may read (the core reads the site's own). */
+  private async frames(hidden: string[] = []): Promise<{ id: number; host: string }[]> {
+    const got = await chrome.scripting.executeScript({ target: { tabId: this.tabId, allFrames: true }, func: probe }).catch(() => []);
+    const out: { id: number; host: string }[] = [];
+    for (const { frameId, result } of got) {
+      if (out.length >= MAX_FRAMES) break;
+      if (!frameId || !result || result.inner || result.w < 20 || result.h < 20 || ROBOT_CHECK.test(result.url)) continue;
+      const host = hostOf(result.url);
+      if (hidden.includes(host) || (await whyNot(result.url))) continue;
+      out.push({ id: frameId, host });
+    }
+    return out;
+  }
+
+  private async linesOf(id: number, ref?: string): Promise<LinesReply> {
+    await this.readyFrame(id);
+    const msg: LinesCall = { hibi: 'lines', ref, prefix: id ? `f${id}` : '' };
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId: id })) as PageReply | undefined;
+    if (!reply) throw new Error('the page did not answer; read the page again');
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.value as LinesReply;
+  }
+
+  /** The page's lines, then those of the embedded pages of other sites. */
+  private async lines(): Promise<Line[]> {
+    const main = await this.linesOf(0);
+    const out = [...main.lines];
+    this.hidden = main.hidden;
+    for (const f of await this.frames(main.hidden)) {
+      const got = await this.linesOf(f.id).catch(() => null);
+      // Its first line is its title and path.
+      if (!got || got.lines.length < 2) continue;
+      const under = `Embedded page from ${f.host}`;
+      out.push({ text: `# ${under}`, under, control: false });
+      out.push(...got.lines.slice(1).map((l) => ({ ...l, under: l.under ? `${under} / ${l.under}` : under })));
+    }
+    return out;
+  }
+  private hidden: string[] = [];
+  /** The frame of the latest write, for settle. */
+  private wrote = 0;
+
   /** The look tool's picture: read by the page, or cropped from a capture
    *  of the tab when another site's image can't be read there. */
   async image(ref: string): Promise<{ media_type: string; data: string }> {
-    await this.ready();
+    const frameId = frameIn(ref);
+    await this.readyFrame(frameId);
     const msg: ImageCall = { hibi: 'image', ref };
-    const reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId })) as PageReply | undefined;
     if (!reply) throw new Error('the page did not answer; read the page again');
     if (!reply.ok) throw new Error(reply.error);
     const got = reply.value as ImageReply;
     if (got.kind === 'data') return { media_type: got.media_type, data: got.data };
+    if (frameId) throw new Error('that image is inside an embedded page and cannot be read; describe it from its alt text');
     const tab = await chrome.tabs.get(this.tabId);
     // Chrome lets an extension capture a tab only after the person clicked
     // its button there (activeTab), which is how the panel usually opens.
@@ -98,17 +179,23 @@ export class ExtensionPage implements PageAdapter {
 
   /** Puts a file from the person's chosen folder into a file field. */
   async attach(ref: string, file: AttachCall['file']): Promise<void> {
-    await this.ready();
+    const frameId = frameIn(ref);
+    await this.readyFrame(frameId);
     const msg: AttachCall = { hibi: 'attach', ref, file };
-    const reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId })) as PageReply | undefined;
     if (!reply) throw new Error('the page did not answer; read the page again');
     if (!reply.ok) throw new Error(reply.error);
   }
 
-  private async call<T>(method: PageMethod, ...args: unknown[]): Promise<T> {
+  private call<T>(method: PageMethod, ...args: unknown[]): Promise<T> {
+    return this.callIn<T>(frameIn(args[0]), method, ...args);
+  }
+
+  private async callIn<T>(frameId: number, method: PageMethod, ...args: unknown[]): Promise<T> {
     const writes = ["click", "navigate", "back", "type", "choose", "doubleClick", "pressKey"].includes(method);
     if (writes && this.uncertain) throw new Error("Blocked: an earlier action's outcome unknown, so no more actions until the person sends a new message. Don't try other actions; tell the person what you did and ask them to check the page.");
-    await this.ready();
+    await this.readyFrame(frameId);
+    if (writes) this.wrote = frameId;
     // Messages are JSON: a trailing undefined would arrive as null and
     // replace the method's default.
     while (args.length && args[args.length - 1] === undefined) args.pop();
@@ -116,12 +203,13 @@ export class ExtensionPage implements PageAdapter {
     const before = this.current.url;
     let reply: PageReply | undefined;
     try {
-      reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
+      reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId })) as PageReply | undefined;
     } catch (e) {
       if (!writes) throw e;
       // A link or button that loads a new page takes the content script
       // with it before it can answer: the action worked.
       if (await this.loadedNewPage(before)) return undefined as T;
+      if (frameId && (await this.frameMoved(frameId))) return undefined as T;
       this.uncertain = true;
       throw new Error("Action outcome unknown. Read the page to see what happened; no more actions are possible until the person sends a new message.");
     }
@@ -133,6 +221,13 @@ export class ExtensionPage implements PageAdapter {
       await this.refresh();
     }
     return reply.value as T;
+  }
+
+  /** Whether an embedded page went to a new page, or closed, taking the content script with it. */
+  private async frameMoved(id: number): Promise<boolean> {
+    await sleep(400);
+    const [got] = await chrome.scripting.executeScript({ target: { tabId: this.tabId, frameIds: [id] }, func: () => '__hibiPage' in window }).catch(() => []);
+    return !got?.result;
   }
 
   /** Whether the tab started loading a page since the action (before is
@@ -148,8 +243,12 @@ export class ExtensionPage implements PageAdapter {
     return true;
   }
 
-  read(max?: number) { return this.call<string>('read', max); }
-  find(query: string) { return this.call<string>('find', query); }
+  async read(opts: ReadOptions = {}) {
+    return partOf(opts.ref ? (await this.linesOf(frameIn(opts.ref), opts.ref)).lines : await this.lines(), opts);
+  }
+  async find(query: string) {
+    return search(await this.lines(), query);
+  }
   describe(ref: string) { return this.call<Target | null>('describe', ref); }
   formFields(ref: string) { return this.call<string[]>('formFields', ref); }
   click(ref: string) {
@@ -181,9 +280,24 @@ export class ExtensionPage implements PageAdapter {
   navigate(url: string) { return this.call<void>('navigate', url); }
   back() { return this.call<void>('back'); }
   point(ref: string, ms?: number) { return this.call<boolean>('point', ref, ms); }
-  unpoint() { this.call<void>('unpoint').catch(() => undefined); }
-  settle() { return this.call<void>('settle'); }
-  signals() { return this.call<PageSignals>('signals'); }
+  unpoint() {
+    // To every frame: the outline is in the one the element is in.
+    chrome.tabs.sendMessage(this.tabId, { hibi: 'page', method: 'unpoint', args: [] } satisfies PageCall).catch(() => undefined);
+  }
+  async settle() {
+    const id = this.wrote;
+    this.wrote = 0;
+    if (id) await this.callIn<void>(id, 'settle').catch(() => undefined);
+    return this.callIn<void>(0, 'settle');
+  }
+  /** With a ref in an embedded page of another site, that page's address, and what either shows. */
+  async signals(ref?: string) {
+    const id = frameIn(ref);
+    if (!id) return this.call<PageSignals>('signals', ref);
+    const top = await this.callIn<PageSignals>(0, 'signals');
+    const own = await this.callIn<PageSignals>(id, 'signals', ref);
+    return { ...own, password: own.password || top.password, captcha: own.captcha || top.captcha };
+  }
   hover(ref: string) {
     return this.withReal('hover', [ref], async () => {
       const a = await this.aim(ref, 'point');
@@ -212,7 +326,7 @@ export class ExtensionPage implements PageAdapter {
   /** Asks the content script to get an element ready for real input. */
   private async aim<T = Aim>(ref: string, mode: AimCall['mode']): Promise<T> {
     const msg: AimCall = { hibi: 'aim', ref, mode };
-    const reply = (await chrome.tabs.sendMessage(this.tabId, msg)) as PageReply | undefined;
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId: 0 })) as PageReply | undefined;
     if (!reply) throw new Error('the page did not answer; read the page again');
     if (!reply.ok) throw new Error(reply.error);
     return reply.value as T;
@@ -228,6 +342,8 @@ export class ExtensionPage implements PageAdapter {
   private async withReal(method: PageMethod, args: unknown[], act: () => Promise<boolean>): Promise<void> {
     if (!real().available) return this.call<void>(method, ...args);
     if (this.uncertain) return this.call<void>(method, ...args);
+    // Where an embedded page of another site is on screen can't be told from here.
+    if (frameIn(args[0])) return this.call<void>(method, ...args);
     await this.ready();
     try {
       await real().use(this.tabId);
@@ -249,9 +365,44 @@ export class ExtensionPage implements PageAdapter {
       await this.refresh();
     }
   }
-  waitFor(text: string, ms: number) { return this.call<boolean>('waitFor', text, ms); }
-  extract(ref: string) { return this.call<unknown>('extract', ref); }
-  verify(e: Expectation & { ref?: string }) { return this.call<{ ok: boolean; evidence: string[] }>('verify', e); }
+  async waitFor(text: string, ms: number) {
+    if (await this.callIn<boolean>(0, 'waitFor', text, ms)) return true;
+    return !!text.trim() && (await this.verify({ text })).ok;
+  }
+  async extract(ref: string) {
+    if (ref) return this.call<unknown>('extract', ref);
+    type Data = { tables: unknown[]; lists: unknown[] };
+    const out = await this.callIn<Data>(0, 'extract', '');
+    for (const f of await this.frames(this.hidden)) {
+      const got = await this.callIn<Data>(f.id, 'extract', '').catch(() => null);
+      if (got) out.tables.push(...got.tables), out.lists.push(...got.lists);
+    }
+    return out;
+  }
+  /** Text may show in the page or in any page embedded in it; text that should be gone must be gone from all. */
+  async verify(e: Expectation & { ref?: string }) {
+    type Seen = { ok: boolean; evidence: string[] };
+    const at = frameIn(e.ref);
+    const own = await this.callIn<Seen>(at, 'verify', e);
+    const { text, absent_text } = e;
+    if (!text && !absent_text) return own;
+    const others = (await this.frames(this.hidden)).map((f) => f.id).filter((id) => id !== at);
+    if (at) others.push(0);
+    if (!others.length) return own;
+    const ask = async (what: Expectation) => (await Promise.all(others.map((id) => this.callIn<Seen>(id, 'verify', what).catch(() => null)))).filter((s): s is Seen => !!s);
+    const rest: Expectation & { ref?: string } = { ...e, text: undefined, absent_text: undefined };
+    const seen: Seen[] = [];
+    if (rest.url_contains || rest.ref_value !== undefined) seen.push(await this.callIn<Seen>(at, 'verify', rest));
+    if (text) {
+      const all = [await this.callIn<Seen>(at, 'verify', { text }), ...(await ask({ text }))];
+      seen.push(all.find((s) => s.ok) ?? all[0]!);
+    }
+    if (absent_text) {
+      const all = [await this.callIn<Seen>(at, 'verify', { absent_text }), ...(await ask({ absent_text }))];
+      seen.push(all.find((s) => !s.ok) ?? all[0]!);
+    }
+    return { ok: seen.every((s) => s.ok), evidence: seen.flatMap((s) => s.evidence) };
+  }
 
   /** Forward and reload run in the browser, not the page (the page goes away). */
   async forward(): Promise<void> {

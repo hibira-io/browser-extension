@@ -13,9 +13,9 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     tabs: {
       get: async () => ({ url, title: 'Orders', status: 'complete' }),
-      sendMessage: async (_id: number, msg: { method: string; args: unknown[] }) => {
+      sendMessage: async (_id: number, msg: { hibi: string; method?: string; args?: unknown[] }) => {
         sent.push(msg);
-        return { ok: true, value: msg.method === 'read' ? 'Page: Orders' : undefined };
+        return { ok: true, value: msg.hibi === 'lines' ? { lines: [{ text: 'Page: Orders', under: '', control: false }], hidden: [] } : undefined };
       },
     },
     scripting: { executeScript: async () => [] },
@@ -25,10 +25,10 @@ beforeEach(() => {
 });
 
 describe('ExtensionPage', () => {
-  it('runs core page methods in the content script', async () => {
+  it('reads the page through the content script', async () => {
     const page = new ExtensionPage(1, 'https://shop.test/*');
     expect(await page.read()).toBe('Page: Orders');
-    expect(sent[0]).toEqual({ hibi: 'page', method: 'read', args: [] });
+    expect(sent[0]).toEqual({ hibi: 'lines', ref: undefined, prefix: '' });
     expect(page.current).toEqual({ url, title: 'Orders' });
   });
 
