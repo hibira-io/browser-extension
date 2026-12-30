@@ -36,6 +36,19 @@ const PAGES = {
     <script>card.onclick=()=>log.textContent+='card;';del.onclick=(e)=>{e.stopPropagation();log.textContent+='DELETED;'}</script>`, 'Shop'),
   'shop.test/check': html('<p>One more step</p><iframe src="http://captcha.test/slot" width="300" height="200"></iframe><button>Go on</button>'),
   'shop.test/own': html('<p>Our own widget</p>'),
+  'shop.test/secrets': html(`<style>input{display:block;width:300px;height:40px;font-size:30px;margin:2px;background:#ff0;color:#f0f;border:0;transition:opacity 2s}*{margin:0}</style>
+    <h1>Pay</h1><div id="hosts"></div>
+    <input type="password" value="hunter2hunter"><input name="cardNumber" value="WWWWWWWWWW"><input value="4242 4242 4242 4242"><input autocomplete="one-time-code" value="WWWWWW"><input aria-label="驗證碼" value="WWWWWW"><input maxlength="1" value="W">
+    <div data-secretary="private" style="background:#ff0;color:#f0f;font-size:30px;height:40px"><b style="opacity:1;visibility:visible">WWWWWWWW</b></div>
+    <input id="plain" style="background:#0f0;color:#000" value="Mika"><canvas id="cv" width="200" height="60"></canvas><div id="blank" style="width:80px;height:40px;background:#00f"></div>
+    <iframe src="http://pay.test/secret" width="320" height="60" style="border:0"></iframe><iframe src="http://off.test/yellow" width="320" height="60" style="border:0"></iframe><iframe src="http://captcha.test/yellow" width="320" height="60" style="border:0;display:none" id="cap"></iframe>
+    <script>const sh=hosts.attachShadow({mode:'closed'});sh.innerHTML='<input type="password" value="WWWWWW" style="display:block;width:300px;height:40px;font-size:30px;background:#ff0;color:#f0f;border:0">';
+    const g=cv.getContext('2d');g.fillStyle='#0ff';g.fillRect(0,0,200,60);blank.onclick=()=>document.title='blank clicked';cv.onclick=()=>document.title='drawing clicked';
+    if(location.hash)setInterval(()=>{const i=document.createElement('input');i.type='password';i.value='W';document.body.append(i)},5)</script>`, 'Secrets'),
+  'shop.test/blank': html('<div style="width:200px;height:200px;background:#00f"></div>'),
+  'pay.test/secret': html('<style>body{margin:0}input{width:300px;height:40px;background:#ff0;border:0}</style><input autocomplete="cc-number" value="4242424242424242">'),
+  'off.test/yellow': html('<body style="background:#ff0">WWWWW'),
+  'captcha.test/yellow': html('<body style="background:#ff0">WWWWW'),
   'pay.test/slot': slot('Pick a time'),
   'pay.test/done': html('<p>All done</p>'),
   'off.test/slot': slot('Turned off site'),
@@ -117,6 +130,65 @@ const check = (name, ok, seen) => {
     const robot = await tool('read_page');
     check('a robot check is not read', robot.includes('One more step') && !robot.includes('Tick every bus'), robot);
     check('and a page showing one is not worked', (await ask('click', { ref: refOf(robot, 'Go on') }))?.kind === 'refuse', robot);
+
+    await site.goto('http://shop.test/secrets');
+    // Yellow is the background of everything that must not show.
+    const shot = async (raw) => panel.evaluate(async (raw) => {
+      const at = performance.now();
+      const r = await (raw ? Promise.resolve({ data: raw }) : window.adapter.screen()).catch((e) => ({ error: e.message }));
+      if (r.error) return r;
+      const b = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${r.data}`)).blob());
+      const g = new OffscreenCanvas(b.width, b.height).getContext('2d');
+      g.drawImage(b, 0, 0);
+      const d = g.getImageData(0, 0, b.width, b.height).data;
+      const n = { yellow: 0, green: 0, cyan: 0 };
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 180 && d[i + 1] > 180 && d[i + 2] < 120) n.yellow++;
+        if (d[i] < 90 && d[i + 1] > 200 && d[i + 2] < 90) n.green++;
+        if (d[i] < 90 && d[i + 1] > 200 && d[i + 2] > 200) n.cyan++;
+      }
+      return { ...n, w: r.w, h: r.h, size: r.data.length, ms: Math.round(performance.now() - at), data: r.data };
+    }, raw);
+    await site.evaluate(() => (document.querySelector('#cap').style.display = 'inline'));
+    await site.waitForTimeout(300);
+    const direct = await panel.evaluate(() => window.adapter.screen().then((r) => r, (e) => ({ error: e.message })));
+    if (process.env.SHOTS && direct.data) fs.writeFileSync(path.join(process.env.SHOTS, 'hidden.jpg'), Buffer.from(direct.data, 'base64'));
+    await site.evaluate(() => document.querySelector('#cap').remove());
+    const open = await shot((await site.screenshot({ type: 'jpeg' })).toString('base64'));
+    check('(without hiding, they would show)', open.yellow > 50000, { ...open, data: '' });
+    const pic = await shot();
+    check('a screenshot shows the page', pic.w === 900 && pic.green > 2000 && pic.cyan > 5000, { ...pic, data: '' });
+    check('and none of the passwords, cards, codes, private areas and sites Hibi is off for', pic.yellow === 0, { ...pic, data: '' });
+    const styles = await site.evaluate(() => [...document.querySelectorAll('input,div')].map((e) => e.getAttribute('style') ?? '').filter((s) => /opacity|transition/.test(s)));
+    check('the page is as it was afterwards', styles.length === 0, styles);
+    console.log(`     ${pic.w}x${pic.h}, ${Math.round(pic.size / 1000)} KB, ${pic.ms} ms`);
+    const centre = (sel) => site.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+    const drawing = await tool('ref_at', await centre('#cv'));
+    const bare = await tool('ref_at', await centre('#blank'));
+    check('a point of it gives a ref', /\[e\d+\]/.test(drawing) && /\[e\d+\] .*without a name/.test(bare), [drawing, bare]);
+    check('a page with a password field on it is the person\'s, for the tool', (await ask('screenshot'))?.kind === 'refuse', await ask('screenshot'));
+    check('a private area gives none', !/\[e\d+\]/.test(await tool('ref_at', await centre('[data-secretary]'))), '');
+    await tool('click', { ref: refOf(bare, 'without a name') });
+    check('and the click lands there', (await site.title()) === 'blank clicked', await site.title());
+    const st = await panel.evaluate(() => window.adapter.state());
+    check('state gives the page\'s lines', st.url === 'http://shop.test/secrets' && st.lines.some((l) => l.includes('Pay')) && !st.lines.some((l) => l.includes('4242')), st);
+    await site.goto('http://shop.test/blank');
+    await site.goto('http://shop.test/secrets#moving');
+    const moving = await shot();
+    check('a page that keeps adding secret fields gives no picture', !!moving.error, { ...moving, data: '' });
+    await site.goto('http://shop.test/check');
+    await site.goto('http://shop.test/secrets');
+    await panel.bringToFront();
+    const behind = await shot();
+    check('a tab behind another gives its own picture', behind.green > 2000 && behind.yellow === 0, { ...behind, data: '' });
+    await site.bringToFront();
+    await site.goto('http://shop.test/check');
+    const robotShot = await ask('screenshot');
+    check('nor does one with a robot check', robotShot?.kind === 'refuse' && /robot check/i.test(robotShot.why), robotShot);
+    await site.goto('http://shop.test/blank');
+    const [text, dot] = [await tool('screenshot'), await tool('ref_at', { x: 60, y: 60 })];
+    check('the tool gives the picture and its size', (await ask('screenshot'))?.kind === 'run' && /900 by 800/.test(text.text) && text.image.data.length > 1000, text);
+    check('clicking what has no name asks first', (await ask('click', { ref: refOf(dot, 'without a name') }))?.kind === 'ask', [dot, await ask('click', { ref: refOf(dot, 'without a name') })]);
   } finally {
     await ctx.close();
     server.close();

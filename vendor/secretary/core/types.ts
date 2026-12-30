@@ -67,6 +67,8 @@ export interface Tool {
    * and the docs; check decides each call.
    */
   risk?: Risk;
+  /** It acts on the page: its result says what changed there (progress.ts). */
+  acts?: boolean;
   /** The longest a call may run, in ms (default DEFAULT_TOOL_TIMEOUT). */
   timeoutMs?: number;
 }
@@ -94,6 +96,8 @@ export interface TurnResult {
   task_id: string;
   units: number;
   tasks: { used: number; included: number; extra: number };
+  /** The task is stuck and no other model can take it on: only reading is left before asking the person. */
+  ask_person?: boolean;
 }
 
 export interface PanelInfo {

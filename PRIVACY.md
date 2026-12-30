@@ -19,7 +19,7 @@ The extension never holds AWS credentials, model keys or any permanent secret. I
 
 ## What leaves the browser
 
-- **A task:** the request, and the text and form fields of the page Hibi is working on (with a screenshot when the page needs one). Password, card and one-time-code fields are masked before anything is sent.
+- **A task:** the request, and the text and form fields of the page Hibi is working on (with a screenshot when the page needs one). Password, card and one-time-code fields are masked before anything is sent. In a screenshot these fields, areas the site marked private, robot checks and embedded pages of sites Hibi is turned off for are made invisible in the page before the picture is taken. If Hibi can't confirm that they stayed invisible, the picture is thrown away.
 - **Voice:** Chrome's speech recognition turns speech into text (Chrome may use Google's speech service). Hibi gets text only and never records or uploads audio itself.
 - **Translation:** each finished sentence is sent to Hibira to be translated. Partial results are never sent.
 - **Phone hand-off:** the conversation and the waiting approval, shown on the one phone the person allowed, until either side ends it.

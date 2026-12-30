@@ -377,6 +377,10 @@ function activity(step: Step): string {
       return t('actWait');
     case 'extract':
       return t('actRead');
+    case 'look':
+    case 'screenshot':
+    case 'ref_at':
+      return t('actLook');
     case 'verify':
       return t('actVerify');
     case 'list_tabs':
@@ -397,7 +401,7 @@ function rememberRefs(messages: Message[]): void {
     for (const b of m.content) {
       if (b.type !== 'tool_result' || !b.content) continue;
       for (const line of b.content.split('\n')) {
-        const hit = line.match(/\[(e\d+)\] [^"]*"([^"]*)"/);
+        const hit = line.match(/\[(f?\d*e\d+)\] [^"]*"([^"]*)"/);
         if (hit?.[1] && hit[2]) refNames.set(hit[1], hit[2]);
       }
     }
@@ -517,6 +521,7 @@ async function run(): Promise<void> {
       tools: () => tools,
       auto: () => false,
       page: () => current.current,
+      state: () => current.state(),
       locale: () => chrome.i18n.getUILanguage(),
       approve: (_tool, _input, summary) => {
         if (waitingStep) asked.set(waitingStep, summary.fields ?? []);

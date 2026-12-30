@@ -9,8 +9,9 @@ import type { PageAdapter, PageSignals } from '../../vendor/secretary/core/page'
 import type { Expectation } from '../../vendor/secretary/core/dom';
 import type { Target } from '../../vendor/secretary/core/policy';
 import { partOf, search, type Line, type ReadOptions } from '../../vendor/secretary/core/read';
-import type { AimCall, AttachCall, ImageCall, ImageReply, LinesCall, LinesReply, PageCall, PageMethod, PageReply } from './protocol';
+import type { AimCall, AtCall, AttachCall, ImageCall, ImageReply, LinesCall, LinesReply, PageCall, PageMethod, PageReply } from './protocol';
 import { RealInput, type Aim } from './realInput';
+import type { Cover } from '../content/cover';
 import { isOn, originPattern } from './sites';
 
 function hostOf(url: string): string {
@@ -82,6 +83,7 @@ export class ExtensionPage implements PageAdapter {
     if (why) throw new SiteChangedError(why);
     this.tabId = tabId;
     this.uncertain = false;
+    this.shrunk = 0;
     await this.refresh();
   }
 
@@ -177,6 +179,67 @@ export class ExtensionPage implements PageAdapter {
     return crop(shot, got);
   }
 
+  /** How much smaller than the window the latest screenshot is. */
+  private shrunk = 0;
+
+  /**
+   * A picture of what the tab shows. Every frame first hides its secret
+   * fields and private areas (content/cover.ts); frames Hibi may not see
+   * (robot checks, sites it is turned off for) hide all of themselves. The
+   * picture is thrown away when a frame can't say, right after it was
+   * taken, that everything was still hidden.
+   */
+  async screen(): Promise<{ media_type: string; data: string; w: number; h: number }> {
+    if (!real().available) throw new Error("a picture can't be taken now (the person stopped Chrome's debugging bar); use read_page");
+    await this.ready();
+    for (let n = 0; n < 2; n++) {
+      const got = await this.picture();
+      if (!got) continue;
+      const pic = await shrink(got.data, got.w, got.h);
+      this.shrunk = pic.w / got.w;
+      return pic;
+    }
+    throw new Error("a picture can't be taken now: the page keeps changing, and what is private on it could show; use read_page");
+  }
+
+  private async picture(): Promise<{ data: string; w: number; h: number } | null> {
+    const target = { tabId: this.tabId };
+    const frames = (await chrome.scripting.executeScript({ target: { ...target, allFrames: true }, func: probe })).filter((f) => f.result);
+    const top = frames.find((f) => f.frameId === 0)?.result;
+    if (!top) return null;
+    const ids = frames.map((f) => f.frameId);
+    const banned = new Set<number>();
+    for (const { frameId, result: r } of frames) {
+      if (frameId && r && (ROBOT_CHECK.test(r.url) || (!r.inner && (await whyNot(r.url))))) banned.add(frameId);
+    }
+    // One frame going away fails only its own call.
+    const each = <T>(func: (all: boolean) => T | Promise<T>, all: (id: number) => boolean = () => false) =>
+      Promise.all(ids.map((id) => chrome.scripting.executeScript({ target: { ...target, frameIds: [id] }, func, args: [all(id)] }).then((r) => r[0]?.result as T | undefined, () => undefined)));
+    try {
+      await Promise.all(ids.map((id) => chrome.scripting.executeScript({ target: { ...target, frameIds: [id] }, files: ['cover.js'] }).catch(() => undefined)));
+      const on = await each((all) => (globalThis as unknown as { __hibiCover: Cover }).__hibiCover.on(all), (id) => banned.has(id));
+      if (on.some((r) => !r?.ok)) return null;
+      // A frame no script gets into can't hide anything: hide where it is embedded.
+      const inside = on.reduce((sum, r) => sum + (r?.frames ?? 0), 0);
+      if (inside !== ids.length - 1 && (await each(() => (globalThis as unknown as { __hibiCover: Cover }).__hibiCover.frames())).some((ok) => !ok)) return null;
+      const data = await real().picture(this.tabId);
+      const still = await each(() => (globalThis as unknown as { __hibiCover: Cover }).__hibiCover.still());
+      return still.every(Boolean) ? { data, w: top.w, h: top.h } : null;
+    } finally {
+      await each(() => (globalThis as unknown as { __hibiCover?: Cover }).__hibiCover?.off());
+    }
+  }
+
+  async refAt(x: number, y: number): Promise<string | null> {
+    if (!this.shrunk) throw new Error('take a screenshot first');
+    await this.ready();
+    const msg: AtCall = { hibi: 'at', x: x / this.shrunk, y: y / this.shrunk };
+    const reply = (await chrome.tabs.sendMessage(this.tabId, msg, { frameId: 0 })) as PageReply | undefined;
+    if (!reply) throw new Error('the page did not answer; read the page again');
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.value as string | null;
+  }
+
   /** Puts a file from the person's chosen folder into a file field. */
   async attach(ref: string, file: AttachCall['file']): Promise<void> {
     const frameId = frameIn(ref);
@@ -245,6 +308,11 @@ export class ExtensionPage implements PageAdapter {
 
   async read(opts: ReadOptions = {}) {
     return partOf(opts.ref ? (await this.linesOf(frameIn(opts.ref), opts.ref)).lines : await this.lines(), opts);
+  }
+  /** The page's lines, for what an action changed. */
+  async state() {
+    const lines = await this.lines();
+    return { url: this.current.url, lines: lines.map((l) => l.text) };
   }
   async find(query: string) {
     return search(await this.lines(), query);
@@ -461,9 +529,32 @@ async function crop(shot: string, r: Extract<ImageReply, { kind: 'rect' }>): Pro
   g.fillStyle = '#fff';
   g.fillRect(0, 0, c.width, c.height);
   g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+  return { media_type: 'image/jpeg', data: await jpeg(c, 0.8) };
+}
+
+/** Longest side of a screenshot: small text stays readable, at about 1,300 tokens. */
+const SHOT_MAX = 1280;
+/** The server takes 1.5 MB a turn, everything included. */
+const SHOT_BYTES = 700_000;
+
+/** The screenshot at the window's size (a sharp screen has more pixels), or smaller. */
+async function shrink(data: string, w: number, h: number): Promise<{ media_type: string; data: string; w: number; h: number }> {
+  const bmp = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob());
+  const k = Math.min(1, SHOT_MAX / Math.max(w, h, 1));
+  const c = new OffscreenCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+  const g = c.getContext('2d');
+  if (!g) throw new Error('this browser cannot read images');
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  let out = await jpeg(c, 0.8);
+  if (out.length > SHOT_BYTES) out = await jpeg(c, 0.45);
+  if (out.length > SHOT_BYTES) throw new Error('the picture is too large; use read_page');
+  return { media_type: 'image/jpeg', data: out, w: c.width, h: c.height };
+}
+
+async function jpeg(c: OffscreenCanvas, quality: number): Promise<string> {
+  const blob = await c.convertToBlob({ type: 'image/jpeg', quality });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { media_type: 'image/jpeg', data: btoa(s) };
+  return btoa(s);
 }

@@ -74,6 +74,9 @@
   "allSitesFirst": {
     "message": "Hibi가 웹사이트에서 일을 도와드릴게요. Chrome이 한 번만 묻고 나면 어느 사이트에서나 쓸 수 있고, 사이트별로 끌 수도 있어요."
   },
+  "actLook": {
+    "message": "화면을 확인했습니다"
+  },
   "actRead": {
     "message": "페이지 읽음"
   },

@@ -3,8 +3,9 @@
 // content script, so the agent loop and the panel stay the same.
 
 import { makeMarks, type Marks } from '../../shared/marks';
-import { captureImage, choose, click, describe, doubleClick, extract, formSummary, hover, pressKey, rectOf, Refs, scrollTo, settle, type, pageSignals, verifyPage, waitForText, type Expectation } from './dom';
+import { captureImage, elementAt, nameOf, roleOf, choose, click, describe, doubleClick, extract, formSummary, hover, pressKey, rectOf, Refs, scrollTo, settle, type, pageSignals, verifyPage, waitForText, type Expectation } from './dom';
 import type { Target } from './policy';
+import type { PageState } from './progress';
 import { collect, partOf, search, type Line, type ReadOptions } from './read';
 
 export interface PageSignals {
@@ -18,6 +19,8 @@ export interface PageSignals {
 export interface PageAdapter {
   /** The page's text and controls; a long page comes in parts. */
   read(opts?: ReadOptions): Promise<string>;
+  /** The page's address and lines, to tell what an action changed (optional: without it the model reads the page itself). */
+  state?(): Promise<PageState>;
   /** Text and controls anywhere on the page that match. */
   find(query: string): Promise<string>;
   describe(ref: string): Promise<Target | null>;
@@ -29,6 +32,15 @@ export interface PageAdapter {
   scroll(target: string): Promise<void>;
   /** An image, canvas or drawing on the page, for the model to look at (optional: a page without it has no look tool). */
   image?(ref: string): Promise<{ media_type: string; data: string }>;
+  /**
+   * A picture of the part of the page on screen, w by h pixels. Only a
+   * browser extension can take one. The adapter must hide every password,
+   * card, code and ID number field, private areas and robot checks before
+   * it takes the picture, and take none when it can't be sure they are.
+   */
+  screen?(): Promise<{ media_type: string; data: string; w: number; h: number }>;
+  /** What is at a point of the latest picture, as a line with its ref; null when nothing Hibi may use. */
+  refAt?(x: number, y: number): Promise<string | null>;
   /** Opens a URL on the same site (a full page load). */
   navigate(url: string): Promise<void>;
   back(): Promise<void>;
@@ -57,6 +69,8 @@ export interface PageAdapter {
 /** The page the script runs in. */
 export class LocalPage implements PageAdapter {
   readonly refs = new Refs();
+  /** Refs given out by at for things without a name: clicking one asks the person. */
+  private unnamed = new WeakSet<Element>();
   private marks: Marks | null = null;
 
   constructor(private label: string, private color: string, private nonce?: string) {}
@@ -91,12 +105,26 @@ export class LocalPage implements PageAdapter {
   async read(opts: ReadOptions = {}) {
     return partOf(this.lines(opts.ref), opts);
   }
+  async state() {
+    return { url: location.href, lines: this.lines().map((l) => l.text) };
+  }
   async find(q: string) {
     return search(this.lines(), q);
   }
   async describe(ref: string) {
     const el = this.refs.get(ref);
-    return el ? describe(el) : null;
+    return el ? { ...describe(el), unknown: this.unnamed.has(el) || undefined } : null;
+  }
+  /** The control, or else the bare area, at a point of the window (an extension's refAt). */
+  at(x: number, y: number): string | null {
+    const el = elementAt(x, y);
+    if (!el) return null;
+    const ref = this.refs.add(el);
+    const line = this.lines().find((l) => l.text.includes(`[${ref}]`));
+    if (line) return line.text;
+    const name = nameOf(el);
+    if (!name) this.unnamed.add(el);
+    return `[${ref}] ${roleOf(el)}${name ? ` "${name}"` : ' without a name (clicking it asks the person first)'}`;
   }
   async formFields(ref: string) {
     const el = this.refs.get(ref);

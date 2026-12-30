@@ -74,6 +74,9 @@
   "allSitesFirst": {
     "message": "Let Hibi work on websites for you. Chrome asks once, then Hibi can help on any site, and you can turn it off for any site."
   },
+  "actLook": {
+    "message": "Looked at the page"
+  },
   "actRead": {
     "message": "Read the page"
   },
