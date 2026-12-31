@@ -137,6 +137,12 @@
   "modePerformanceTip": {
     "message": "优先使用最强的模型"
   },
+  "modeOpus": {
+    "message": "Opus"
+  },
+  "modeOpusTip": {
+    "message": "最强的模型。按实际用量扣点，一次请求会用掉好几点。"
+  },
   "waitingApproval": {
     "message": "等待你的同意…"
   },
